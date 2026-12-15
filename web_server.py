@@ -17,10 +17,19 @@ import logging
 from src.config import FUSO_BRT, get_agora_brt, brt_converter
 from src.database import DatabaseService, DataParser
 from src.web_auth import (
+    CONTRATOS_CONFIG,
+    CONTRATOS_MAP,
     WebAuthService,
     create_session_token,
     build_session_cookie_header,
     build_clear_session_cookie_header,
+)
+from src.auditoria_contratos import (
+    obter_auditoria_contrato,
+    exportar_csv_auditoria_contrato,
+    render_html_auditoria_contrato,
+    render_barra_contratos_html,
+    render_html_sem_acesso,
 )
 from src.pavimento_importer import (
     inspect_file_dates,
@@ -167,12 +176,15 @@ def render_html_auditoria_pavimento(user: dict) -> str:
         f'</a>'
     )
 
+    barra_contratos = render_barra_contratos_html(user, contrato_ativo="pavimento_comercial")
+
     return (
         HTML_AUDITORIA_PAVIMENTO
         .replace("{{LOGO_OPEN}}", logo_open)
         .replace("{{LOGO_CLOSE}}", logo_close)
         .replace("{{BTN_VOLTAR_PAINEL}}", btn_voltar)
         .replace("{{USER_BADGE_PAV}}", user_badge)
+        .replace("{{BARRA_CONTRATOS_PAV}}", barra_contratos)
     )
 
 
@@ -240,7 +252,7 @@ HTML_LOGIN = """<!DOCTYPE html>
 
         <div class="mt-6 pt-4 border-t border-slate-800/90 text-center text-[11px] text-slate-500">
             Perfis ativos: <span class="text-indigo-400 font-medium">Admin</span> (acesso completo) &bull;
-            <span class="text-sky-400 font-medium">Analista</span> (Auditoria &amp; Importação de Pavimento)
+            <span class="text-sky-400 font-medium">Analista</span> (acesso por contrato liberado)
         </div>
     </div>
 </body>
@@ -456,11 +468,6 @@ HTML_DASHBOARD = """<!DOCTYPE html>
             </div>
 
             <div class="flex flex-wrap items-center gap-2.5">
-                <a href="/auditoria-pavimento" class="px-3.5 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold transition flex items-center gap-2 shadow-sm">
-                    <i class="fa-solid fa-triangle-exclamation text-amber-400"></i>
-                    <span>Auditoria Pavimento</span>
-                    <span id="badge-pav-anomalias" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
-                </a>
                 <span id="badge-timer" class="hidden lg:inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                     <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
                     Agendado: Parciais (09h-18h) & Definitiva (01h)
@@ -474,6 +481,31 @@ HTML_DASHBOARD = """<!DOCTYPE html>
                     Executar Agora
                 </button>
                 {{USER_CONTROLS}}
+            </div>
+        </div>
+        <!-- Barra de Acesso Rápido às Auditorias por Contrato -->
+        <div class="border-t border-slate-800/80 bg-slate-950/60">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center gap-2">
+                <span class="text-[10px] font-semibold uppercase tracking-wider text-slate-400 mr-1">
+                    <i class="fa-solid fa-shield-halved mr-1 text-blue-400"></i>Auditorias &amp; BM:
+                </span>
+                <a href="/auditoria-fiscalizacao" class="px-3 py-1.5 rounded-lg bg-sky-500/10 hover:bg-sky-500/20 text-sky-300 border border-sky-500/30 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-clipboard-check text-sky-400"></i>
+                    <span>Fiscalização</span>
+                </a>
+                <a href="/auditoria-hidrometro" class="px-3 py-1.5 rounded-lg bg-cyan-500/10 hover:bg-cyan-500/20 text-cyan-300 border border-cyan-500/30 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-gauge-high text-cyan-400"></i>
+                    <span>Hidrômetro</span>
+                </a>
+                <a href="/auditoria-pavimento-operacional" class="px-3 py-1.5 rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-road text-emerald-400"></i>
+                    <span>Pav. Operacional</span>
+                </a>
+                <a href="/auditoria-pavimento" class="px-3 py-1.5 rounded-lg bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                    <i class="fa-solid fa-ruler-combined text-amber-400"></i>
+                    <span>Pav. Comercial</span>
+                    <span id="badge-pav-anomalias" class="hidden px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500 text-white">0</span>
+                </a>
             </div>
         </div>
     </header>
@@ -697,15 +729,15 @@ Carregando logs do servidor...
 
     <!-- Modal Gestão de Usuários (Admin) -->
     <div id="modal-usuarios" onclick="if (event.target === this) fecharModalUsuarios()" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
-        <div class="glass-card bg-slate-900 rounded-2xl max-w-3xl w-full max-h-[90vh] flex flex-col border border-slate-700 shadow-2xl overflow-hidden">
+        <div class="glass-card bg-slate-900 rounded-2xl max-w-4xl w-full max-h-[90vh] flex flex-col border border-slate-700 shadow-2xl overflow-hidden">
             <div class="flex items-center justify-between px-6 py-4 border-b border-slate-800">
                 <div class="flex items-center gap-2.5">
                     <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-400 flex items-center justify-center">
                         <i class="fa-solid fa-users-gear"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-bold text-white">Gerenciar Usuários &amp; Cargos</h3>
-                        <p class="text-[11px] text-slate-400">Admin acessa tudo • Analista entra direto em Auditoria de Pavimento</p>
+                        <h3 class="text-base font-bold text-white">Gerenciar Usuários, Cargos &amp; Contratos</h3>
+                        <p class="text-[11px] text-slate-400">Admin acessa tudo • Analista acessa apenas os contratos marcados na flag "Contrato"</p>
                     </div>
                 </div>
                 <button onclick="fecharModalUsuarios()" class="text-slate-400 hover:text-white transition p-1">
@@ -725,10 +757,37 @@ Carregando logs do servidor...
                         <input type="text" id="usr-nome" placeholder="Nome completo" required class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
                         <input type="text" id="usr-username" placeholder="Usuário (login)" required class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-indigo-500">
                         <input type="password" id="usr-password" placeholder="Senha (mín. 4)" required minlength="4" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
-                        <select id="usr-cargo" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
-                            <option value="analista">Analista (Pavimento)</option>
+                        <select id="usr-cargo" onchange="onCargoNovoUsuarioChange()" class="bg-slate-900 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white focus:outline-none focus:border-indigo-500">
+                            <option value="analista">Analista (Por Contrato)</option>
                             <option value="admin">Admin (Completo)</option>
                         </select>
+                    </div>
+                    <!-- Flag Multi-Contrato -->
+                    <div class="pt-1 border-t border-slate-800/80">
+                        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                            <span class="text-[11px] font-semibold text-slate-300">
+                                <i class="fa-solid fa-file-contract text-indigo-400 mr-1"></i>Contratos liberados (pode marcar mais de um):
+                            </span>
+                            <span id="usr-contratos-hint" class="text-[10px] text-slate-400">Selecione ao menos 1 contrato para Analista</span>
+                        </div>
+                        <div class="flex flex-wrap gap-2 text-xs">
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-sky-500/30 text-sky-200 cursor-pointer hover:bg-sky-500/10">
+                                <input type="checkbox" name="usr-contratos" value="fiscalizacao" class="accent-sky-500">
+                                <span>Fiscalização</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-cyan-500/30 text-cyan-200 cursor-pointer hover:bg-cyan-500/10">
+                                <input type="checkbox" name="usr-contratos" value="hidrometro" class="accent-cyan-500">
+                                <span>Hidrômetro</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-emerald-500/30 text-emerald-200 cursor-pointer hover:bg-emerald-500/10">
+                                <input type="checkbox" name="usr-contratos" value="pavimento_operacional" class="accent-emerald-500">
+                                <span>Pavimento Operacional</span>
+                            </label>
+                            <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-slate-900 border border-amber-500/30 text-amber-200 cursor-pointer hover:bg-amber-500/10">
+                                <input type="checkbox" name="usr-contratos" value="pavimento_comercial" checked class="accent-amber-500">
+                                <span>Pavimento Comercial</span>
+                            </label>
+                        </div>
                     </div>
                     <div class="flex justify-end">
                         <button type="submit" class="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold transition flex items-center gap-1.5">
@@ -744,12 +803,13 @@ Carregando logs do servidor...
                             <tr>
                                 <th class="py-2.5 px-3">Nome / Login</th>
                                 <th class="py-2.5 px-3">Cargo</th>
+                                <th class="py-2.5 px-3">Contratos (Clique p/ ativar/desativar)</th>
                                 <th class="py-2.5 px-3">Status</th>
                                 <th class="py-2.5 px-3 text-right">Ações</th>
                             </tr>
                         </thead>
                         <tbody id="tbody-usuarios" class="divide-y divide-slate-800/70">
-                            <tr><td colspan="4" class="py-6 text-center text-slate-500">Carregando usuários...</td></tr>
+                            <tr><td colspan="5" class="py-6 text-center text-slate-500">Carregando usuários...</td></tr>
                         </tbody>
                     </table>
                 </div>
@@ -784,6 +844,26 @@ Carregando logs do servidor...
             document.getElementById('modal-usuarios').classList.add('hidden');
         }
 
+        const CONTRATOS_META_UI = [
+            { codigo: 'fiscalizacao', label: 'Fiscalização', clsOn: 'bg-sky-500/25 text-sky-200 border-sky-400/60', clsOff: 'bg-slate-900 text-slate-500 border-slate-800 hover:border-sky-500/40 hover:text-sky-300' },
+            { codigo: 'hidrometro', label: 'Hidrômetro', clsOn: 'bg-cyan-500/25 text-cyan-200 border-cyan-400/60', clsOff: 'bg-slate-900 text-slate-500 border-slate-800 hover:border-cyan-500/40 hover:text-cyan-300' },
+            { codigo: 'pavimento_operacional', label: 'Pav. Operac.', clsOn: 'bg-emerald-500/25 text-emerald-200 border-emerald-400/60', clsOff: 'bg-slate-900 text-slate-500 border-slate-800 hover:border-emerald-500/40 hover:text-emerald-300' },
+            { codigo: 'pavimento_comercial', label: 'Pav. Comerc.', clsOn: 'bg-amber-500/25 text-amber-200 border-amber-400/60', clsOff: 'bg-slate-900 text-slate-500 border-slate-800 hover:border-amber-500/40 hover:text-amber-300' },
+        ];
+        let usuariosCache = {};
+
+        function onCargoNovoUsuarioChange() {
+            const cargo = document.getElementById('usr-cargo').value;
+            const hint = document.getElementById('usr-contratos-hint');
+            const cbs = document.querySelectorAll('input[name="usr-contratos"]');
+            if (cargo === 'admin') {
+                cbs.forEach(cb => { cb.checked = true; });
+                hint.textContent = 'Admin tem acesso completo a todos os contratos';
+            } else {
+                hint.textContent = 'Selecione ao menos 1 contrato para Analista';
+            }
+        }
+
         async function carregarUsuarios() {
             const tbody = document.getElementById('tbody-usuarios');
             try {
@@ -792,11 +872,13 @@ Carregando logs do servidor...
                 const data = await res.json();
                 if (!res.ok) throw new Error(data.erro || 'Erro ao carregar usuários');
                 const lista = data.usuarios || [];
+                usuariosCache = {};
                 if (!lista.length) {
-                    tbody.innerHTML = '<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum usuário encontrado.</td></tr>';
+                    tbody.innerHTML = '<tr><td colspan="5" class="py-6 text-center text-slate-500">Nenhum usuário encontrado.</td></tr>';
                     return;
                 }
                 tbody.innerHTML = lista.map(u => {
+                    usuariosCache[u.id] = u;
                     const cargoBadge = u.cargo === 'admin'
                         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 uppercase">Admin</span>'
                         : '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/20 text-sky-300 border border-sky-500/30 uppercase">Analista</span>';
@@ -804,6 +886,18 @@ Carregando logs do servidor...
                         ? '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">Ativo</span>'
                         : '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30">Inativo</span>';
                     const proxCargo = u.cargo === 'admin' ? 'analista' : 'admin';
+                    const uContratos = Array.isArray(u.contratos) ? u.contratos : [];
+                    let contratosHtml = '';
+                    if (u.cargo === 'admin') {
+                        contratosHtml = '<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-semibold bg-indigo-500/15 text-indigo-200 border border-indigo-500/30"><i class="fa-solid fa-crown text-[9px]"></i>Todos os contratos</span>';
+                    } else {
+                        contratosHtml = '<div class="flex flex-wrap gap-1">' + CONTRATOS_META_UI.map(c => {
+                            const ativo = uContratos.includes(c.codigo);
+                            const cls = ativo ? c.clsOn : c.clsOff;
+                            const icon = ativo ? '<i class="fa-solid fa-check text-[9px] mr-1"></i>' : '<i class="fa-solid fa-plus text-[8px] mr-1 opacity-60"></i>';
+                            return `<button type="button" onclick="toggleContratoUsuario(${u.id}, '${c.codigo}')" class="px-2 py-0.5 rounded-md border text-[10px] font-semibold transition ${cls}" title="${ativo ? 'Clique para remover acesso' : 'Clique para liberar acesso'}">${icon}${c.label}</button>`;
+                        }).join('') + '</div>';
+                    }
                     return `
                         <tr class="hover:bg-slate-800/40">
                             <td class="py-2.5 px-3">
@@ -811,11 +905,12 @@ Carregando logs do servidor...
                                 <div class="text-[11px] font-mono text-slate-400">@${escHtml(u.username)}</div>
                             </td>
                             <td class="py-2.5 px-3">${cargoBadge}</td>
+                            <td class="py-2.5 px-3">${contratosHtml}</td>
                             <td class="py-2.5 px-3">${statusBadge}</td>
                             <td class="py-2.5 px-3 text-right whitespace-nowrap">
                                 <div class="inline-flex items-center gap-1.5">
                                     <button onclick="alterarCargoUsuario(${u.id}, '${proxCargo}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-[11px]" title="Mudar cargo para ${proxCargo}">
-                                        <i class="fa-solid fa-repeat mr-1"></i>${proxCargo === 'admin' ? 'Tornar Admin' : 'Tornar Analista'}
+                                        <i class="fa-solid fa-repeat mr-1"></i>${proxCargo === 'admin' ? 'Admin' : 'Analista'}
                                     </button>
                                     <button onclick="alterarSenhaUsuario(${u.id}, '${escHtml(u.username)}')" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 text-[11px]" title="Alterar senha">
                                         <i class="fa-solid fa-key"></i>
@@ -828,13 +923,36 @@ Carregando logs do servidor...
                         </tr>`;
                 }).join('');
             } catch (e) {
-                tbody.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-rose-400">${escHtml(e.message)}</td></tr>`;
+                tbody.innerHTML = `<tr><td colspan="5" class="py-6 text-center text-rose-400">${escHtml(e.message)}</td></tr>`;
+            }
+        }
+
+        async function toggleContratoUsuario(userId, contratoCodigo) {
+            const u = usuariosCache[userId];
+            if (!u) return;
+            const atuais = Array.isArray(u.contratos) ? [...u.contratos] : [];
+            const idx = atuais.indexOf(contratoCodigo);
+            if (idx >= 0) atuais.splice(idx, 1);
+            else atuais.push(contratoCodigo);
+            try {
+                const res = await fetch('/api/usuarios/contratos', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ user_id: userId, contratos: atuais }),
+                });
+                const data = await res.json();
+                if (!res.ok || !data.sucesso) throw new Error(data.erro || 'Erro ao atualizar contratos');
+                mostrarFeedbackUsuarios(data.mensagem, true);
+                carregarUsuarios();
+            } catch (e) {
+                mostrarFeedbackUsuarios(e.message, false);
             }
         }
 
         async function criarNovoUsuario(ev) {
             ev.preventDefault();
             try {
+                const contratosSel = Array.from(document.querySelectorAll('input[name="usr-contratos"]:checked')).map(cb => cb.value);
                 const res = await fetch('/api/usuarios', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -843,6 +961,7 @@ Carregando logs do servidor...
                         username: document.getElementById('usr-username').value,
                         password: document.getElementById('usr-password').value,
                         cargo: document.getElementById('usr-cargo').value,
+                        contratos: contratosSel,
                     }),
                 });
                 const data = await res.json();
@@ -1194,6 +1313,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 {{USER_BADGE_PAV}}
             </div>
         </div>
+        {{BARRA_CONTRATOS_PAV}}
     </header>
 
     <main class="w-full max-w-[1600px] mx-auto px-6 sm:px-10 pt-5 space-y-4">
@@ -2709,6 +2829,37 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
             return None
         return user
 
+    def _require_contrato_api(self, contrato_codigo: str):
+        user = self._require_auth_api()
+        if not user:
+            return None
+        if not WebAuthService.usuario_tem_contrato(user, contrato_codigo):
+            nome_c = CONTRATOS_MAP.get(contrato_codigo, {}).get("nome", contrato_codigo)
+            self._send_json(403, {"erro": f"Seu usuário não possui permissão para o contrato {nome_c}."})
+            return None
+        return user
+
+    def _require_contrato_page(self, contrato_codigo: str, current_path: str):
+        user = self._get_user()
+        if not user:
+            self._send_redirect(f"/login?next={urllib.parse.quote(current_path)}")
+            return None
+        if not WebAuthService.usuario_tem_contrato(user, contrato_codigo):
+            self._set_headers(403, "text/html; charset=utf-8")
+            self.wfile.write(render_html_sem_acesso(user, contrato_negado=contrato_codigo).encode("utf-8"))
+            return None
+        return user
+
+    def _resolver_destino_pos_login(self, user: dict, next_url: str = "") -> str:
+        if user.get("cargo") == "admin":
+            return next_url if is_safe_next_url(next_url) else "/"
+        if is_safe_next_url(next_url):
+            rota_limpa = urllib.parse.urlparse(next_url).path
+            for cfg in CONTRATOS_CONFIG:
+                if rota_limpa == cfg["rota"] and WebAuthService.usuario_tem_contrato(user, cfg["codigo"]):
+                    return next_url
+        return WebAuthService.rota_inicial_usuario(user)
+
     def _read_body(self, max_bytes: int = MAX_UPLOAD_BYTES) -> bytes:
         try:
             content_length = int(self.headers.get("Content-Length", 0))
@@ -2732,7 +2883,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
         if path == "/login":
             user = self._get_user()
             if user:
-                dest = "/auditoria-pavimento" if user.get("cargo") == "analista" else "/"
+                dest = self._resolver_destino_pos_login(user)
                 self._send_redirect(dest)
                 return
             next_url = qs.get("next", [""])[0]
@@ -2750,19 +2901,135 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 self._send_redirect("/login")
                 return
             if user.get("cargo") == "analista":
-                self._send_redirect("/auditoria-pavimento")
+                self._send_redirect(WebAuthService.rota_inicial_usuario(user))
                 return
             self._set_headers(200, "text/html; charset=utf-8")
             self.wfile.write(render_html_dashboard(user).encode("utf-8"))
             return
 
-        elif path == "/auditoria-pavimento":
+        elif path == "/sem-acesso":
             user = self._get_user()
             if not user:
-                self._send_redirect("/login?next=/auditoria-pavimento")
+                self._send_redirect("/login")
+                return
+            self._set_headers(403, "text/html; charset=utf-8")
+            self.wfile.write(render_html_sem_acesso(user).encode("utf-8"))
+            return
+
+        elif path == "/auditoria-pavimento":
+            user = self._require_contrato_page("pavimento_comercial", "/auditoria-pavimento")
+            if not user:
                 return
             self._set_headers(200, "text/html; charset=utf-8")
             self.wfile.write(render_html_auditoria_pavimento(user).encode("utf-8"))
+            return
+
+        elif path in ("/auditoria-fiscalizacao", "/auditoria-hidrometro", "/auditoria-pavimento-operacional"):
+            rota_para_contrato = {
+                "/auditoria-fiscalizacao": "fiscalizacao",
+                "/auditoria-hidrometro": "hidrometro",
+                "/auditoria-pavimento-operacional": "pavimento_operacional",
+            }
+            contrato_cod = rota_para_contrato[path]
+            user = self._require_contrato_page(contrato_cod, path)
+            if not user:
+                return
+            self._set_headers(200, "text/html; charset=utf-8")
+            self.wfile.write(render_html_auditoria_contrato(contrato_cod, user).encode("utf-8"))
+            return
+
+        elif path in (
+            "/api/auditoria/fiscalizacao",
+            "/api/auditoria/hidrometro",
+            "/api/auditoria/pavimento-operacional",
+        ):
+            slug_map = {
+                "/api/auditoria/fiscalizacao": "fiscalizacao",
+                "/api/auditoria/hidrometro": "hidrometro",
+                "/api/auditoria/pavimento-operacional": "pavimento_operacional",
+            }
+            contrato_cod = slug_map[path]
+            user = self._require_contrato_api(contrato_cod)
+            if not user:
+                return
+            try:
+                di_raw = qs.get("data_inicio", [""])[0].strip()
+                df_raw = qs.get("data_fim", [""])[0].strip()
+                data_inicio = DataParser.parse_date(di_raw) if di_raw else None
+                data_fim = DataParser.parse_date(df_raw) if df_raw else None
+                agrupamento = (qs.get("agrupamento", ["dia"])[0] or "dia").strip().lower()
+                equipe = qs.get("equipe", [""])[0].strip()
+                status_filtro = qs.get("status", ["todos"])[0].strip().lower()
+                busca = qs.get("busca", [""])[0]
+                try:
+                    pagina = int(qs.get("pagina", ["1"])[0])
+                except Exception:
+                    pagina = 1
+                try:
+                    por_pagina = int(qs.get("por_pagina", ["50"])[0])
+                except Exception:
+                    por_pagina = 50
+
+                dados = obter_auditoria_contrato(
+                    contrato=contrato_cod,
+                    data_inicio=data_inicio,
+                    data_fim=data_fim,
+                    agrupamento=agrupamento,
+                    equipe=equipe,
+                    status_filtro=status_filtro,
+                    busca=busca,
+                    pagina=pagina,
+                    por_pagina=por_pagina,
+                )
+                self._send_json(200, dados)
+            except Exception as e:
+                self._send_json(500, {"erro": str(e)})
+            return
+
+        elif path in (
+            "/api/auditoria/fiscalizacao/csv",
+            "/api/auditoria/hidrometro/csv",
+            "/api/auditoria/pavimento-operacional/csv",
+        ):
+            slug_map = {
+                "/api/auditoria/fiscalizacao/csv": "fiscalizacao",
+                "/api/auditoria/hidrometro/csv": "hidrometro",
+                "/api/auditoria/pavimento-operacional/csv": "pavimento_operacional",
+            }
+            contrato_cod = slug_map[path]
+            user = self._require_contrato_api(contrato_cod)
+            if not user:
+                return
+            try:
+                di_raw = qs.get("data_inicio", [""])[0].strip()
+                df_raw = qs.get("data_fim", [""])[0].strip()
+                data_inicio = DataParser.parse_date(di_raw) if di_raw else None
+                data_fim = DataParser.parse_date(df_raw) if df_raw else None
+                agrupamento = (qs.get("agrupamento", ["dia"])[0] or "dia").strip().lower()
+                equipe = qs.get("equipe", [""])[0].strip()
+                status_filtro = qs.get("status", ["todos"])[0].strip().lower()
+                busca = qs.get("busca", [""])[0]
+                tipo_export = qs.get("tipo", ["os"])[0].strip().lower()
+
+                payload, fname = exportar_csv_auditoria_contrato(
+                    contrato=contrato_cod,
+                    tipo_export=tipo_export,
+                    data_inicio=data_inicio,
+                    data_fim=data_fim,
+                    agrupamento=agrupamento,
+                    equipe=equipe,
+                    status_filtro=status_filtro,
+                    busca=busca,
+                )
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+                self.send_header("Content-Length", str(len(payload)))
+                self.send_header("Cache-Control", "no-store, max-age=0")
+                self.end_headers()
+                self.wfile.write(payload)
+            except Exception as e:
+                self._send_json(500, {"erro": str(e)})
             return
 
         elif path == "/api/me":
@@ -2783,7 +3050,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
             return
 
         elif path == "/api/pavimento/importacoes":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             try:
@@ -2793,7 +3060,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
             return
 
         elif path == "/api/pavimento/importar/modelo":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             formato = (qs.get("formato", ["xlsx"])[0] or "xlsx").strip().lower()
@@ -2818,7 +3085,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
             return
 
         elif path == "/api/pavimento/print":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             os_num = qs.get("os", [""])[0].strip()
@@ -2840,7 +3107,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 self.wfile.write(b"Print nao encontrado")
 
         elif path == "/api/pavimento/anomalias":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             try:
@@ -2949,10 +3216,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
 
                 token = create_session_token(user)
                 cookie_hdr = ("Set-Cookie", build_session_cookie_header(token))
-                if user.get("cargo") == "analista":
-                    dest = "/auditoria-pavimento"
-                else:
-                    dest = next_url if is_safe_next_url(next_url) else "/"
+                dest = self._resolver_destino_pos_login(user, next_url)
 
                 if is_json:
                     self._send_json(200, {"sucesso": True, "redirect": dest, "usuario": user}, extra_headers=[cookie_hdr])
@@ -2995,6 +3259,23 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     username=body.get("username", ""),
                     password=body.get("password", ""),
                     cargo=body.get("cargo", "analista"),
+                    contratos=body.get("contratos"),
+                )
+                self._send_json(200, res)
+            except ValueError as ve:
+                self._send_json(400, {"sucesso": False, "erro": str(ve)})
+            except Exception as e:
+                self._send_json(500, {"sucesso": False, "erro": str(e)})
+
+        elif path == "/api/usuarios/contratos":
+            user = self._require_admin_api()
+            if not user:
+                return
+            try:
+                body = json.loads(self._read_body(max_bytes=64 * 1024).decode("utf-8") or "{}")
+                res = WebAuthService.alterar_contratos(
+                    user_id=int(body.get("user_id")),
+                    contratos=body.get("contratos", []),
                 )
                 self._send_json(200, res)
             except ValueError as ve:
@@ -3052,7 +3333,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"sucesso": False, "erro": str(e)})
 
         elif path == "/api/pavimento/importar/verificar-datas":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             try:
@@ -3073,7 +3354,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "error": str(e)})
 
         elif path == "/api/pavimento/importar":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             try:
@@ -3177,7 +3458,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 self._send_json(500, {"ok": False, "erro": str(e)})
 
         elif path == "/api/pavimento/revisao":
-            user = self._require_auth_api()
+            user = self._require_contrato_api("pavimento_comercial")
             if not user:
                 return
             try:

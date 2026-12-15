@@ -20,7 +20,64 @@ SESSION_COOKIE_NAME = "rpa_brk_session"
 SESSION_TTL_SECONDS = int(os.getenv("AUTH_SESSION_TTL", str(24 * 60 * 60)))
 VALID_CARGOS = ("admin", "analista")
 
+CONTRATOS_CONFIG = [
+    {
+        "codigo": "fiscalizacao",
+        "nome": "Fiscalização",
+        "nome_curto": "Fiscalização",
+        "rota": "/auditoria-fiscalizacao",
+        "cor": "sky",
+        "icone": "fa-clipboard-check",
+    },
+    {
+        "codigo": "hidrometro",
+        "nome": "Hidrômetro",
+        "nome_curto": "Hidrômetro",
+        "rota": "/auditoria-hidrometro",
+        "cor": "cyan",
+        "icone": "fa-gauge-high",
+    },
+    {
+        "codigo": "pavimento_operacional",
+        "nome": "Pavimento Operacional",
+        "nome_curto": "Pav. Operacional",
+        "rota": "/auditoria-pavimento-operacional",
+        "cor": "emerald",
+        "icone": "fa-road",
+    },
+    {
+        "codigo": "pavimento_comercial",
+        "nome": "Pavimento Comercial",
+        "nome_curto": "Pav. Comercial",
+        "rota": "/auditoria-pavimento",
+        "cor": "amber",
+        "icone": "fa-ruler-combined",
+    },
+]
+VALID_CONTRATOS = tuple(c["codigo"] for c in CONTRATOS_CONFIG)
+CONTRATOS_MAP = {c["codigo"]: c for c in CONTRATOS_CONFIG}
+
 _TABELA_USUARIOS_GARANTIDA = False
+
+
+def normalizar_contratos(contratos: Any, strict: bool = False) -> List[str]:
+    """Normaliza lista/string de códigos de contratos preservando a ordem oficial."""
+    if contratos is None:
+        return []
+    if isinstance(contratos, str):
+        brutos = [p.strip().lower() for p in contratos.split(",") if p.strip()]
+    elif isinstance(contratos, (list, tuple, set)):
+        brutos = [str(p).strip().lower() for p in contratos if str(p).strip()]
+    else:
+        brutos = []
+
+    if strict:
+        invalidos = [c for c in brutos if c not in CONTRATOS_MAP]
+        if invalidos:
+            raise ValueError(f"Contrato(s) inválido(s): {', '.join(invalidos)}")
+
+    vistos = set(brutos)
+    return [c for c in VALID_CONTRATOS if c in vistos]
 
 
 def _get_secret_key() -> bytes:
@@ -140,6 +197,7 @@ class WebAuthService:
                         username VARCHAR(60) UNIQUE NOT NULL,
                         password_hash VARCHAR(255) NOT NULL,
                         cargo VARCHAR(20) NOT NULL DEFAULT 'analista',
+                        contratos TEXT[] NOT NULL DEFAULT ARRAY['pavimento_comercial']::TEXT[],
                         ativo BOOLEAN NOT NULL DEFAULT TRUE,
                         criado_em TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP,
                         atualizado_em TIMESTAMP WITHOUT TIME ZONE DEFAULT CURRENT_TIMESTAMP
@@ -150,6 +208,33 @@ class WebAuthService:
                     "CREATE INDEX IF NOT EXISTS idx_rpa_web_usuarios_username ON rpa_web_usuarios(username);"
                 )
 
+                # Migração idempotente da coluna 'contratos' para bases já existentes
+                cur.execute(
+                    """
+                    SELECT 1 FROM information_schema.columns
+                    WHERE table_schema = 'public'
+                      AND table_name = 'rpa_web_usuarios'
+                      AND column_name = 'contratos';
+                    """
+                )
+                if not cur.fetchone():
+                    cur.execute(
+                        """
+                        ALTER TABLE rpa_web_usuarios
+                        ADD COLUMN IF NOT EXISTS contratos TEXT[] NOT NULL
+                        DEFAULT ARRAY['pavimento_comercial']::TEXT[];
+                        """
+                    )
+                    cur.execute(
+                        """
+                        UPDATE rpa_web_usuarios
+                        SET contratos = %s
+                        WHERE LOWER(cargo) = 'admin';
+                        """,
+                        (list(VALID_CONTRATOS),),
+                    )
+                    logger.info("Coluna 'contratos' adicionada em rpa_web_usuarios (admins atualizados com todos os contratos).")
+
                 # Seed inicial apenas se a tabela ainda estiver vazia
                 cur.execute("SELECT COUNT(*) FROM rpa_web_usuarios;")
                 total = int(cur.fetchone()[0] or 0)
@@ -157,25 +242,55 @@ class WebAuthService:
                     agora = get_agora_brt()
                     cur.execute(
                         """
-                        INSERT INTO rpa_web_usuarios (nome, username, password_hash, cargo, ativo, criado_em, atualizado_em)
-                        VALUES (%s, %s, %s, 'admin', TRUE, %s, %s)
+                        INSERT INTO rpa_web_usuarios (nome, username, password_hash, cargo, contratos, ativo, criado_em, atualizado_em)
+                        VALUES (%s, %s, %s, 'admin', %s, TRUE, %s, %s)
                         ON CONFLICT (username) DO NOTHING;
                         """,
-                        ("Administrador", admin_user, hash_password(admin_pass), agora, agora),
+                        ("Administrador", admin_user, hash_password(admin_pass), list(VALID_CONTRATOS), agora, agora),
                     )
                     cur.execute(
                         """
-                        INSERT INTO rpa_web_usuarios (nome, username, password_hash, cargo, ativo, criado_em, atualizado_em)
-                        VALUES (%s, %s, %s, 'analista', TRUE, %s, %s)
+                        INSERT INTO rpa_web_usuarios (nome, username, password_hash, cargo, contratos, ativo, criado_em, atualizado_em)
+                        VALUES (%s, %s, %s, 'analista', %s, TRUE, %s, %s)
                         ON CONFLICT (username) DO NOTHING;
                         """,
-                        ("Analista Pavimento", analista_user, hash_password(analista_pass), agora, agora),
+                        ("Analista Pavimento", analista_user, hash_password(analista_pass), ["pavimento_comercial"], agora, agora),
                     )
                     logger.info(
                         f"Tabela rpa_web_usuarios inicializada com usuários padrão: '{admin_user}' (admin) e '{analista_user}' (analista)."
                     )
 
         _TABELA_USUARIOS_GARANTIDA = True
+
+    @staticmethod
+    def contratos_acessiveis(user: Optional[Dict[str, Any]]) -> List[str]:
+        """Retorna os códigos de contratos que o usuário pode acessar (Admin acessa todos)."""
+        if not user:
+            return []
+        if (user.get("cargo") or "").strip().lower() == "admin":
+            return list(VALID_CONTRATOS)
+        return normalizar_contratos(user.get("contratos"))
+
+    @classmethod
+    def usuario_tem_contrato(cls, user: Optional[Dict[str, Any]], contrato_codigo: str) -> bool:
+        """Verifica se o usuário possui acesso ao contrato informado."""
+        if not user:
+            return False
+        if (user.get("cargo") or "").strip().lower() == "admin":
+            return True
+        return (contrato_codigo or "").strip().lower() in cls.contratos_acessiveis(user)
+
+    @classmethod
+    def rota_inicial_usuario(cls, user: Optional[Dict[str, Any]]) -> str:
+        """Determina a rota inicial ideal após login conforme cargo e contratos atribuídos."""
+        if not user:
+            return "/login"
+        if (user.get("cargo") or "").strip().lower() == "admin":
+            return "/"
+        acessiveis = cls.contratos_acessiveis(user)
+        if acessiveis:
+            return CONTRATOS_MAP[acessiveis[0]]["rota"]
+        return "/sem-acesso"
 
     @classmethod
     def autenticar(cls, username: str, password: str) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
@@ -189,7 +304,8 @@ class WebAuthService:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute(
                     """
-                    SELECT id, nome, username, password_hash, cargo, ativo
+                    SELECT id, nome, username, password_hash, cargo,
+                           COALESCE(contratos, ARRAY[]::TEXT[]) AS contratos, ativo
                     FROM rpa_web_usuarios
                     WHERE LOWER(username) = %s
                     LIMIT 1;
@@ -208,12 +324,14 @@ class WebAuthService:
         cargo = (row.get("cargo") or "analista").strip().lower()
         if cargo not in VALID_CARGOS:
             cargo = "analista"
+        contratos = list(VALID_CONTRATOS) if cargo == "admin" else normalizar_contratos(row.get("contratos"))
 
         return {
             "id": int(row["id"]),
             "nome": row["nome"],
             "username": row["username"],
             "cargo": cargo,
+            "contratos": contratos,
             "ativo": bool(row["ativo"]),
         }, None
 
@@ -233,7 +351,8 @@ class WebAuthService:
                 with conn.cursor(cursor_factory=RealDictCursor) as cur:
                     cur.execute(
                         """
-                        SELECT id, nome, username, cargo, ativo
+                        SELECT id, nome, username, cargo,
+                               COALESCE(contratos, ARRAY[]::TEXT[]) AS contratos, ativo
                         FROM rpa_web_usuarios
                         WHERE id = %s AND ativo = TRUE
                         LIMIT 1;
@@ -246,11 +365,13 @@ class WebAuthService:
             cargo = (row.get("cargo") or "analista").strip().lower()
             if cargo not in VALID_CARGOS:
                 cargo = "analista"
+            contratos = list(VALID_CONTRATOS) if cargo == "admin" else normalizar_contratos(row.get("contratos"))
             return {
                 "id": int(row["id"]),
                 "nome": row["nome"],
                 "username": row["username"],
                 "cargo": cargo,
+                "contratos": contratos,
                 "ativo": bool(row["ativo"]),
             }
         except Exception as e:
@@ -266,18 +387,32 @@ class WebAuthService:
                 cur.execute(
                     """
                     SELECT
-                        id, nome, username, cargo, ativo,
+                        id, nome, username, cargo,
+                        COALESCE(contratos, ARRAY[]::TEXT[]) AS contratos,
+                        ativo,
                         to_char(criado_em, 'DD/MM/YYYY HH24:MI') as criado_em_fmt,
                         to_char(atualizado_em, 'DD/MM/YYYY HH24:MI') as atualizado_em_fmt
                     FROM rpa_web_usuarios
                     ORDER BY CASE WHEN cargo = 'admin' THEN 0 ELSE 1 END, nome ASC;
                     """
                 )
-                return [dict(r) for r in cur.fetchall()]
+                rows = []
+                for r in cur.fetchall():
+                    item = dict(r)
+                    item["contratos"] = normalizar_contratos(item.get("contratos"))
+                    rows.append(item)
+                return rows
 
     @classmethod
-    def criar_usuario(cls, nome: str, username: str, password: str, cargo: str) -> Dict[str, Any]:
-        """Cria um novo usuário (cargo 'admin' ou 'analista')."""
+    def criar_usuario(
+        cls,
+        nome: str,
+        username: str,
+        password: str,
+        cargo: str,
+        contratos: Optional[List[str]] = None,
+    ) -> Dict[str, Any]:
+        """Cria um novo usuário (cargo 'admin' ou 'analista') com a flag multi-contrato."""
         cls.garantir_tabela_usuarios()
         nome_c = (nome or "").strip()
         uname_c = (username or "").strip().lower()
@@ -290,6 +425,13 @@ class WebAuthService:
         if cargo_c not in VALID_CARGOS:
             raise ValueError("Cargo inválido. Use 'admin' ou 'analista'.")
 
+        if cargo_c == "admin":
+            contratos_c = normalizar_contratos(contratos, strict=True) if contratos else list(VALID_CONTRATOS)
+        else:
+            contratos_c = normalizar_contratos(contratos, strict=True) if contratos is not None else ["pavimento_comercial"]
+            if not contratos_c:
+                raise ValueError("Selecione ao menos um contrato para o usuário Analista.")
+
         pwd_hash = hash_password(password)
         agora = get_agora_brt()
         with get_db_connection() as conn:
@@ -299,14 +441,44 @@ class WebAuthService:
                     raise ValueError(f"O usuário '{uname_c}' já existe.")
                 cur.execute(
                     """
-                    INSERT INTO rpa_web_usuarios (nome, username, password_hash, cargo, ativo, criado_em, atualizado_em)
-                    VALUES (%s, %s, %s, %s, TRUE, %s, %s)
-                    RETURNING id, nome, username, cargo, ativo;
+                    INSERT INTO rpa_web_usuarios (nome, username, password_hash, cargo, contratos, ativo, criado_em, atualizado_em)
+                    VALUES (%s, %s, %s, %s, %s, TRUE, %s, %s)
+                    RETURNING id, nome, username, cargo, contratos, ativo;
                     """,
-                    (nome_c, uname_c, pwd_hash, cargo_c, agora, agora),
+                    (nome_c, uname_c, pwd_hash, cargo_c, contratos_c, agora, agora),
                 )
                 novo = dict(cur.fetchone())
+                novo["contratos"] = normalizar_contratos(novo.get("contratos"))
         return {"sucesso": True, "mensagem": f"Usuário '{nome_c}' (@{uname_c}) criado como {cargo_c}.", "usuario": novo}
+
+    @classmethod
+    def alterar_contratos(cls, user_id: int, contratos: List[str]) -> Dict[str, Any]:
+        """Atualiza a lista de contratos permitidos para um usuário."""
+        cls.garantir_tabela_usuarios()
+        contratos_c = normalizar_contratos(contratos, strict=True)
+        with get_db_connection() as conn:
+            with conn.cursor(cursor_factory=RealDictCursor) as cur:
+                cur.execute(
+                    """
+                    UPDATE rpa_web_usuarios
+                    SET contratos = %s, atualizado_em = %s
+                    WHERE id = %s
+                    RETURNING id, nome, username, cargo, contratos;
+                    """,
+                    (contratos_c, get_agora_brt(), int(user_id)),
+                )
+                row = cur.fetchone()
+                if not row:
+                    raise ValueError("Usuário não encontrado.")
+                atual = dict(row)
+                atual["contratos"] = normalizar_contratos(atual.get("contratos"))
+        nomes = [CONTRATOS_MAP[c]["nome"] for c in atual["contratos"]]
+        resumo = ", ".join(nomes) if nomes else "Nenhum contrato"
+        return {
+            "sucesso": True,
+            "mensagem": f"Contratos de '{atual['nome']}' atualizados: {resumo}.",
+            "usuario": atual,
+        }
 
     @classmethod
     def alterar_senha(cls, user_id: int, nova_senha: str) -> Dict[str, Any]:
