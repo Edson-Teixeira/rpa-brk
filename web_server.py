@@ -1338,11 +1338,11 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 </div>
                 <div class="xl:col-span-2">
                     <label class="block text-[11px] text-slate-400 mb-1">Alerta Passeio/Outros ≥ (m²)</label>
-                    <input type="number" step="0.5" min="0" id="f-lim-passeio" value="5.0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
+                    <input type="number" step="0.5" min="0" id="f-lim-passeio" value="2.0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
                 </div>
                 <div class="xl:col-span-2">
                     <label class="block text-[11px] text-slate-400 mb-1">Alerta Mureta ≥ (m²)</label>
-                    <input type="number" step="0.5" min="0" id="f-lim-mureta" value="2.0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
+                    <input type="number" step="0.5" min="0" id="f-lim-mureta" value="1.0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
                 </div>
                 <div class="lg:col-span-2 xl:col-span-3">
                     <label class="block text-[11px] text-slate-400 mb-1">Buscar (OS, Equipe, CDC, Serviço)</label>
@@ -1751,8 +1751,8 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 const df = document.getElementById('f-data-fim').value;
                 const lpRaw = document.getElementById('f-lim-passeio').value;
                 const lmRaw = document.getElementById('f-lim-mureta').value;
-                const lp = lpRaw !== '' ? lpRaw : '5.0';
-                const lm = lmRaw !== '' ? lmRaw : '2.0';
+                const lp = lpRaw !== '' ? lpRaw : '2.0';
+                const lm = lmRaw !== '' ? lmRaw : '1.0';
                 const zer = document.getElementById('f-zeradas').checked ? '1' : '0';
                 const bai = document.getElementById('f-baixas').checked ? '1' : '0';
                 const rev = document.getElementById('f-revisadas').checked ? '1' : '0';
@@ -2726,8 +2726,8 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     except Exception:
                         return default
 
-                limite_passeio = _to_float("limite_passeio", 5.0)
-                limite_mureta = _to_float("limite_mureta", 2.0)
+                limite_passeio = _to_float("limite_passeio", 2.0)
+                limite_mureta = _to_float("limite_mureta", 1.0)
                 incluir_zeradas = qs.get("incluir_zeradas", ["1"])[0] in ("1", "true", "yes")
                 incluir_muito_baixas = qs.get("incluir_muito_baixas", ["0"])[0] in ("1", "true", "yes")
                 incluir_revisadas = qs.get("incluir_revisadas", ["0"])[0] in ("1", "true", "yes")

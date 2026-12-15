@@ -790,8 +790,8 @@ class DatabaseService:
     def contar_anomalias_pavimento_recentes(
         cls,
         dias: int = 30,
-        limite_passeio: float = 5.0,
-        limite_mureta: float = 2.0,
+        limite_passeio: float = 2.0,
+        limite_mureta: float = 1.0,
     ) -> int:
         """Conta quantas OS de pavimento fora do padrão estão pendentes de revisão nos últimos N dias."""
         try:
@@ -830,8 +830,8 @@ class DatabaseService:
         cls,
         data_inicio: Optional[date] = None,
         data_fim: Optional[date] = None,
-        limite_passeio: float = 5.0,
-        limite_mureta: float = 2.0,
+        limite_passeio: float = 2.0,
+        limite_mureta: float = 1.0,
         incluir_zeradas: bool = True,
         incluir_muito_baixas: bool = False,
         incluir_revisadas: bool = False,
