@@ -1,0 +1,13 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.git
+.gitignore
+legado/
+.venv/
+venv/
+downloads/*.csv
+downloads/*.xlsx
+output/
+screenshot*.png

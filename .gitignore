@@ -1,0 +1,20 @@
+# Ambiente e credenciais
+.env
+__pycache__/
+*.py[cod]
+*$py.class
+*.log
+*.bak
+
+# Ambientes virtuais
+.venv/
+venv/
+ENV/
+
+# Diretórios de saída, logs, downloads e legado
+downloads/
+output/
+logs/
+legado/
+screenshots/
+scratch/
