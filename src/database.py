@@ -862,10 +862,15 @@ class DatabaseService:
             where_date.append("p.data <= %s")
             date_params.append(data_fim)
         date_clause = " AND ".join(where_date) if where_date else "1=1"
+        escopo_auditoria = (
+            "UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%VISTORIA%%' "
+            "AND UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%RETRABALHO%%'"
+        )
+        where_escopo = f"{date_clause} AND {escopo_auditoria}"
 
         with get_db_connection() as conn:
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                # 1. Referência estatística do período selecionado
+                # 1. Referência estatística do período selecionado (mesmo escopo da auditoria: sem vistoria/retrabalho)
                 cur.execute(
                     f"""
                     SELECT
@@ -887,7 +892,7 @@ class DatabaseService:
                         ), 0) as metragem_aprovada
                     FROM brk_pav_comer p
                     LEFT JOIN rpa_pav_revisoes r ON r.ordem_servico = p.ordem_servico
-                    WHERE {date_clause};
+                    WHERE {where_escopo};
                     """,
                     date_params,
                 )
@@ -897,7 +902,7 @@ class DatabaseService:
                     f"""
                     SELECT p.ordem_servico, p.recurso, p.metragem, to_char(p.data, 'DD/MM/YYYY') as data_fmt
                     FROM brk_pav_comer p
-                    WHERE {date_clause}
+                    WHERE {where_escopo}
                     ORDER BY p.metragem DESC NULLS LAST, p.data DESC
                     LIMIT 1;
                     """,

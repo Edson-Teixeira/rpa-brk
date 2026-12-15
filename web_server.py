@@ -1163,7 +1163,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
 
     <!-- Top Navigation Bar -->
     <header class="border-b border-slate-800 bg-slate-900/85 sticky top-0 z-40 backdrop-blur-md">
-        <div class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3">
+        <div class="w-full max-w-[1600px] mx-auto px-6 sm:px-10 py-3 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-2.5">
                 {{LOGO_OPEN}}
                     <i class="fa-solid fa-ruler-combined text-base"></i>
@@ -1196,135 +1196,117 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
         </div>
     </header>
 
-    <main class="w-full max-w-[1920px] mx-auto px-4 sm:px-6 pt-3.5 space-y-3">
+    <main class="w-full max-w-[1600px] mx-auto px-6 sm:px-10 pt-5 space-y-4">
 
-        <!-- Resumo Compacto em 3 Linhas: OS | Valores | Metragem (Total / Em Alerta / Aprovado) -->
-        <div class="glass-card rounded-xl overflow-hidden border border-slate-800/90 divide-y divide-slate-800/80">
+        <!-- Resumo em 3 Linhas de Cards (OS | Valores | Metragem) -->
+        <div class="space-y-2.5">
             <!-- Linha 1: Ordens de Serviço -->
-            <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-800/80">
-                <div class="px-4 py-2 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-blue-300">
-                            <i class="fa-solid fa-clipboard-list text-blue-400"></i>
-                            <span>OS Totais</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="glass-card rounded-xl px-4 py-3 border border-slate-800/90 hover:border-blue-500/30 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-blue-300">OS Totais</span>
+                        <div class="w-6 h-6 rounded-md bg-blue-500/15 text-blue-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-clipboard-list"></i>
                         </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-white tracking-tight font-mono leading-none" id="kpi-os-total">0</span>
-                            <span class="text-[11px] text-slate-400">no período</span>
+                    </div>
+                    <div class="text-xl font-black text-white tracking-tight font-mono leading-tight" id="kpi-os-total">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Total auditável no período (sem vistorias)</div>
+                </div>
+
+                <div class="glass-card rounded-xl px-4 py-3 border border-rose-500/25 bg-gradient-to-br from-rose-950/25 to-slate-900/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-rose-300">OS em Alerta</span>
+                        <div class="w-6 h-6 rounded-md bg-rose-500/20 text-rose-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-triangle-exclamation"></i>
                         </div>
+                    </div>
+                    <div class="text-xl font-black text-rose-300 tracking-tight font-mono leading-tight" id="kpi-pendentes">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1 flex flex-wrap gap-x-1.5" id="kpi-quebra-niveis">
+                        <span class="text-rose-400">0 críticos</span> • <span class="text-amber-400">0 acima</span> • <span class="text-yellow-300">0 zeradas</span>
                     </div>
                 </div>
 
-                <div class="px-4 py-2 bg-rose-950/15 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-rose-300">
-                            <i class="fa-solid fa-triangle-exclamation text-rose-400"></i>
-                            <span>OS em Alerta</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-rose-300 tracking-tight font-mono leading-none" id="kpi-pendentes">0</span>
-                            <span class="text-[11px] text-slate-400 flex flex-wrap gap-x-1.5" id="kpi-quebra-niveis">
-                                <span class="text-rose-400">0 críticos</span> • <span class="text-amber-400">0 acima</span> • <span class="text-yellow-300">0 zeradas</span>
-                            </span>
+                <div class="glass-card rounded-xl px-4 py-3 border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 to-slate-900/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">OS Aprovadas</span>
+                        <div class="w-6 h-6 rounded-md bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-shield-halved"></i>
                         </div>
                     </div>
-                </div>
-
-                <div class="px-4 py-2 bg-emerald-950/10 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                            <i class="fa-solid fa-shield-halved text-emerald-400"></i>
-                            <span>OS Aprovadas</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-emerald-400 tracking-tight font-mono leading-none" id="kpi-revisadas">0</span>
-                            <span class="text-[11px] text-slate-400 truncate" id="kpi-os-aprovadas-detalhe">Validadas / protegidas</span>
-                        </div>
-                    </div>
+                    <div class="text-xl font-black text-emerald-400 tracking-tight font-mono leading-tight" id="kpi-revisadas">0</div>
+                    <div class="text-[11px] text-slate-400 mt-1 truncate" id="kpi-os-aprovadas-detalhe">Validadas / protegidas</div>
                 </div>
             </div>
 
             <!-- Linha 2: Valores (R$) -->
-            <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-800/80">
-                <div class="px-4 py-2 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-indigo-300">
-                            <i class="fa-solid fa-coins text-indigo-400"></i>
-                            <span>Valor Total</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-white tracking-tight font-mono leading-none" id="kpi-valor-total">R$ 0,00</span>
-                            <span class="text-[11px] text-slate-400">acumulado</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="glass-card rounded-xl px-4 py-3 border border-slate-800/90 hover:border-indigo-500/30 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-indigo-300">Valor Total</span>
+                        <div class="w-6 h-6 rounded-md bg-indigo-500/15 text-indigo-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-coins"></i>
                         </div>
                     </div>
+                    <div class="text-xl font-black text-white tracking-tight font-mono leading-tight" id="kpi-valor-total">R$ 0,00</div>
+                    <div class="text-[11px] text-slate-400 mt-1">Valor acumulado no período</div>
                 </div>
 
-                <div class="px-4 py-2 bg-amber-950/15 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                            <i class="fa-solid fa-sack-dollar text-amber-400"></i>
-                            <span>Valor em Alerta</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-amber-300 tracking-tight font-mono leading-none" id="kpi-valor-risco">R$ 0,00</span>
-                            <span class="text-[11px] text-slate-400" id="kpi-valor-risco-detalhe">0,0% do total</span>
+                <div class="glass-card rounded-xl px-4 py-3 border border-amber-500/25 bg-gradient-to-br from-amber-950/20 to-slate-900/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Valor em Alerta</span>
+                        <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-sack-dollar"></i>
                         </div>
                     </div>
+                    <div class="text-xl font-black text-amber-300 tracking-tight font-mono leading-tight" id="kpi-valor-risco">R$ 0,00</div>
+                    <div class="text-[11px] text-slate-400 mt-1" id="kpi-valor-risco-detalhe">0,0% do valor total</div>
                 </div>
 
-                <div class="px-4 py-2 bg-emerald-950/10 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                            <i class="fa-solid fa-circle-check text-emerald-400"></i>
-                            <span>Valor Aprovado</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-emerald-400 tracking-tight font-mono leading-none" id="kpi-valor-aprovado">R$ 0,00</span>
-                            <span class="text-[11px] text-slate-400" id="kpi-valor-aprovado-detalhe">0,0% do total</span>
+                <div class="glass-card rounded-xl px-4 py-3 border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 to-slate-900/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Valor Aprovado</span>
+                        <div class="w-6 h-6 rounded-md bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-circle-check"></i>
                         </div>
                     </div>
+                    <div class="text-xl font-black text-emerald-400 tracking-tight font-mono leading-tight" id="kpi-valor-aprovado">R$ 0,00</div>
+                    <div class="text-[11px] text-slate-400 mt-1" id="kpi-valor-aprovado-detalhe">0,0% do valor total</div>
                 </div>
             </div>
 
             <!-- Linha 3: Metragem (m²) -->
-            <div class="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-slate-800/80">
-                <div class="px-4 py-2 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-purple-300">
-                            <i class="fa-solid fa-ruler-combined text-purple-400"></i>
-                            <span>Metragem Total</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-white tracking-tight font-mono leading-none" id="kpi-metragem-total">0,00 m²</span>
-                            <span class="text-[11px] text-slate-400 truncate" id="kpi-maior-detalhe" title="">Maior OS: -</span>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="glass-card rounded-xl px-4 py-3 border border-slate-800/90 hover:border-purple-500/30 transition">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-purple-300">Metragem Total</span>
+                        <div class="w-6 h-6 rounded-md bg-purple-500/15 text-purple-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-ruler-combined"></i>
                         </div>
                     </div>
+                    <div class="text-xl font-black text-white tracking-tight font-mono leading-tight" id="kpi-metragem-total">0,00 m²</div>
+                    <div class="text-[11px] text-slate-400 mt-1 truncate" id="kpi-maior-detalhe" title="">Maior OS: -</div>
                 </div>
 
-                <div class="px-4 py-2 bg-amber-950/15 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-amber-300">
-                            <i class="fa-solid fa-arrow-up-right-dots text-amber-400"></i>
-                            <span>Metragem em Alerta</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-amber-300 tracking-tight font-mono leading-none" id="kpi-metragem-risco">0,00 m²</span>
-                            <span class="text-[11px] text-slate-400" id="kpi-metragem-risco-detalhe">0,0% da metragem</span>
+                <div class="glass-card rounded-xl px-4 py-3 border border-amber-500/25 bg-gradient-to-br from-amber-950/20 to-slate-900/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-amber-300">Metragem em Alerta</span>
+                        <div class="w-6 h-6 rounded-md bg-amber-500/15 text-amber-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-arrow-up-right-dots"></i>
                         </div>
                     </div>
+                    <div class="text-xl font-black text-amber-300 tracking-tight font-mono leading-tight" id="kpi-metragem-risco">0,00 m²</div>
+                    <div class="text-[11px] text-slate-400 mt-1" id="kpi-metragem-risco-detalhe">0,0% da metragem total</div>
                 </div>
 
-                <div class="px-4 py-2 bg-emerald-950/10 flex items-center justify-between gap-3">
-                    <div class="min-w-0">
-                        <div class="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-300">
-                            <i class="fa-solid fa-check-double text-emerald-400"></i>
-                            <span>Metragem Aprovada</span>
-                        </div>
-                        <div class="flex items-baseline gap-2 mt-0.5 flex-wrap">
-                            <span class="text-xl font-black text-emerald-400 tracking-tight font-mono leading-none" id="kpi-metragem-aprovada">0,00 m²</span>
-                            <span class="text-[11px] text-slate-400" id="kpi-metragem-aprovada-detalhe">0,0% da metragem</span>
+                <div class="glass-card rounded-xl px-4 py-3 border border-emerald-500/20 bg-gradient-to-br from-emerald-950/20 to-slate-900/60">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-[11px] font-semibold uppercase tracking-wider text-emerald-300">Metragem Aprovada</span>
+                        <div class="w-6 h-6 rounded-md bg-emerald-500/15 text-emerald-400 flex items-center justify-center text-[11px]">
+                            <i class="fa-solid fa-check-double"></i>
                         </div>
                     </div>
+                    <div class="text-xl font-black text-emerald-400 tracking-tight font-mono leading-tight" id="kpi-metragem-aprovada">0,00 m²</div>
+                    <div class="text-[11px] text-slate-400 mt-1" id="kpi-metragem-aprovada-detalhe">0,0% da metragem total</div>
                 </div>
             </div>
         </div>
