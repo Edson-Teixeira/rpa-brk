@@ -1373,28 +1373,55 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
 
         <!-- Tabela de Registros Fora do Padrão -->
         <div id="secao-tabela-anomalias" class="glass-card rounded-xl p-3.5 sm:p-4 space-y-2.5">
-            <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
                 <div class="flex flex-wrap items-baseline gap-2.5">
                     <h2 class="text-sm font-semibold text-white flex items-center gap-2">
                         <i class="fa-solid fa-list-ul text-amber-400"></i>
                         Registros Fora do Padrão
                     </h2>
-                    <span class="text-[11px] text-slate-400">Ordenados por pendência e maior metragem — corrija ou aprove após conferir no portal BRK</span>
+                    <span class="text-[11px] text-slate-400" id="label-contagem-tabela">Carregando...</span>
                 </div>
-                <span class="text-xs text-slate-400 font-mono" id="label-contagem-tabela">Carregando...</span>
+
+                <!-- Ordenação -->
+                <div class="flex items-center gap-1.5 text-xs">
+                    <span class="text-[11px] text-slate-400 hidden sm:inline"><i class="fa-solid fa-sort mr-1"></i>Ordenar:</span>
+                    <select id="f-ordenacao" onchange="aplicarOrdenacao()" class="bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-slate-200 focus:outline-none focus:border-blue-500">
+                        <option value="metragem_desc" selected>Metragem: Maior → Menor</option>
+                        <option value="metragem_asc">Metragem: Menor → Maior</option>
+                        <option value="total_desc">Valor: Maior → Menor</option>
+                        <option value="total_asc">Valor: Menor → Maior</option>
+                        <option value="data_desc">Data: Mais recente → Antiga</option>
+                        <option value="data_asc">Data: Mais antiga → Recente</option>
+                    </select>
+                    <button type="button" id="btn-inverter-ordem" onclick="inverterOrdenacao()" title="Inverter ordem (Maior ↔ Menor)" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs transition flex items-center gap-1">
+                        <i id="icon-inverter-ordem" class="fa-solid fa-arrow-down-wide-short text-amber-400"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Barra de Paginação Superior (exibida quando houver mais de 100 registros) -->
+            <div id="paginacao-anomalias-topo" class="hidden flex flex-wrap items-center justify-between gap-3 py-2 border-y border-slate-800/80 text-xs">
+                <div class="text-slate-400" id="paginacao-info-topo">-</div>
+                <div class="flex flex-wrap items-center gap-1.5" id="paginacao-controles-topo"></div>
             </div>
 
             <div class="overflow-x-auto rounded-xl border border-slate-800">
                 <table class="w-full text-left text-xs text-slate-300">
                     <thead class="bg-slate-900/90 text-slate-400 font-semibold uppercase tracking-wider border-b border-slate-800">
                         <tr>
-                            <th class="py-3 px-2.5">Data</th>
+                            <th class="py-3 px-2.5 cursor-pointer hover:text-white select-none transition" onclick="ordenarPorColuna('data')" title="Clique para ordenar por Data">
+                                Data <i id="sort-icon-data" class="fa-solid fa-sort text-[10px] ml-0.5 text-slate-600"></i>
+                            </th>
                             <th class="py-3 px-2.5">OS / CDC</th>
                             <th class="py-3 px-2.5">Equipe</th>
                             <th class="py-3 px-2.5">Tipo</th>
                             <th class="py-3 px-2.5">Alerta / Motivo</th>
-                            <th class="py-3 px-2.5 text-right">Metragem</th>
-                            <th class="py-3 px-2.5 text-right">Valor Total</th>
+                            <th class="py-3 px-2.5 text-right cursor-pointer hover:text-white select-none transition" onclick="ordenarPorColuna('metragem')" title="Clique para ordenar por Metragem">
+                                Metragem <i id="sort-icon-metragem" class="fa-solid fa-sort-down text-[10px] ml-0.5 text-amber-400"></i>
+                            </th>
+                            <th class="py-3 px-2.5 text-right cursor-pointer hover:text-white select-none transition" onclick="ordenarPorColuna('total')" title="Clique para ordenar por Valor Total">
+                                Valor Total <i id="sort-icon-total" class="fa-solid fa-sort text-[10px] ml-0.5 text-slate-600"></i>
+                            </th>
                             <th class="py-3 px-2.5 text-center">Validado</th>
                             <th class="py-3 px-2.5 text-center">Revisão</th>
                             <th class="py-3 px-2.5 text-right">Ações</th>
@@ -1774,6 +1801,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 if (data.erro) throw new Error(data.erro);
 
                 ULTIMOS_REGISTROS = data.registros || [];
+                ordenarRegistrosInPlace();
                 const totalPaginas = Math.max(1, Math.ceil(ULTIMOS_REGISTROS.length / ITENS_POR_PAGINA));
                 if (PAGINA_ATUAL > totalPaginas) PAGINA_ATUAL = totalPaginas;
 
@@ -1782,7 +1810,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 renderTabela(ULTIMOS_REGISTROS);
             } catch (err) {
                 console.error(err);
-                document.getElementById('paginacao-anomalias')?.classList.add('hidden');
+                ocultarPaginacao();
                 document.getElementById('tbody-anomalias').innerHTML =
                     `<tr><td colspan="10" class="py-8 text-center text-rose-400">Erro ao carregar auditoria: ${esc(err.message)}</td></tr>`;
             } finally {
@@ -1894,29 +1922,109 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
             return '<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-slate-800 text-slate-400 border border-slate-700">PENDENTE</span>';
         }
 
-        function irParaPagina(pagina) {
+        function getModoOrdenacao() {
+            return document.getElementById('f-ordenacao')?.value || 'metragem_desc';
+        }
+
+        function atualizarIconesOrdenacao() {
+            const modo = getModoOrdenacao();
+            const [campo, dir] = modo.split('_');
+            ['data', 'metragem', 'total'].forEach(c => {
+                const icon = document.getElementById(`sort-icon-${c}`);
+                if (!icon) return;
+                if (c === campo) {
+                    icon.className = dir === 'asc'
+                        ? 'fa-solid fa-sort-up text-[10px] ml-0.5 text-amber-400'
+                        : 'fa-solid fa-sort-down text-[10px] ml-0.5 text-amber-400';
+                } else {
+                    icon.className = 'fa-solid fa-sort text-[10px] ml-0.5 text-slate-600';
+                }
+            });
+            const invIcon = document.getElementById('icon-inverter-ordem');
+            if (invIcon) {
+                invIcon.className = dir === 'asc'
+                    ? 'fa-solid fa-arrow-up-short-wide text-amber-400'
+                    : 'fa-solid fa-arrow-down-wide-short text-amber-400';
+            }
+        }
+
+        function ordenarRegistrosInPlace() {
+            const modo = getModoOrdenacao();
+            const [campo, dir] = modo.split('_');
+            const mult = dir === 'asc' ? 1 : -1;
+
+            ULTIMOS_REGISTROS.sort((a, b) => {
+                let diff = 0;
+                if (campo === 'metragem') {
+                    diff = Number(a.metragem || 0) - Number(b.metragem || 0);
+                } else if (campo === 'total') {
+                    diff = Number(a.total || 0) - Number(b.total || 0);
+                } else if (campo === 'data') {
+                    const da = String(a.data || '');
+                    const db = String(b.data || '');
+                    diff = da < db ? -1 : (da > db ? 1 : 0);
+                }
+                if (diff !== 0) return diff * mult;
+                // Desempate estável
+                const mDiff = Number(b.metragem || 0) - Number(a.metragem || 0);
+                if (mDiff !== 0) return mDiff;
+                return String(b.data || '').localeCompare(String(a.data || ''));
+            });
+            atualizarIconesOrdenacao();
+        }
+
+        function aplicarOrdenacao() {
+            PAGINA_ATUAL = 1;
+            ordenarRegistrosInPlace();
+            renderTabela(ULTIMOS_REGISTROS);
+        }
+
+        function inverterOrdenacao() {
+            const sel = document.getElementById('f-ordenacao');
+            if (!sel) return;
+            const [campo, dir] = (sel.value || 'metragem_desc').split('_');
+            sel.value = `${campo}_${dir === 'desc' ? 'asc' : 'desc'}`;
+            aplicarOrdenacao();
+        }
+
+        function ordenarPorColuna(campo) {
+            const sel = document.getElementById('f-ordenacao');
+            if (!sel) return;
+            const [atualCampo, atualDir] = (sel.value || 'metragem_desc').split('_');
+            const novaDir = (atualCampo === campo && atualDir === 'desc') ? 'asc' : 'desc';
+            sel.value = `${campo}_${novaDir}`;
+            aplicarOrdenacao();
+        }
+
+        function ocultarPaginacao() {
+            document.getElementById('paginacao-anomalias-topo')?.classList.add('hidden');
+            document.getElementById('paginacao-anomalias')?.classList.add('hidden');
+        }
+
+        function irParaPagina(pagina, rolarTopo = false) {
             const totalPaginas = Math.max(1, Math.ceil(ULTIMOS_REGISTROS.length / ITENS_POR_PAGINA));
             const alvo = Math.min(Math.max(1, pagina), totalPaginas);
             if (alvo === PAGINA_ATUAL) return;
             PAGINA_ATUAL = alvo;
             renderTabela(ULTIMOS_REGISTROS);
-            document.getElementById('secao-tabela-anomalias')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            if (rolarTopo) {
+                document.getElementById('secao-tabela-anomalias')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
         }
 
         function renderPaginacao(totalItens, inicio, fim) {
-            const bar = document.getElementById('paginacao-anomalias');
-            const infoEl = document.getElementById('paginacao-info');
-            const ctrlEl = document.getElementById('paginacao-controles');
-            if (!bar || !infoEl || !ctrlEl) return;
+            const slots = [
+                { bar: document.getElementById('paginacao-anomalias-topo'), info: document.getElementById('paginacao-info-topo'), ctrl: document.getElementById('paginacao-controles-topo'), rolar: false },
+                { bar: document.getElementById('paginacao-anomalias'), info: document.getElementById('paginacao-info'), ctrl: document.getElementById('paginacao-controles'), rolar: true },
+            ];
 
             if (totalItens <= ITENS_POR_PAGINA) {
-                bar.classList.add('hidden');
+                ocultarPaginacao();
                 return;
             }
 
             const totalPaginas = Math.ceil(totalItens / ITENS_POR_PAGINA);
-            bar.classList.remove('hidden');
-            infoEl.innerHTML =
+            const infoHtml =
                 `Exibindo <strong class="text-white">${(inicio + 1).toLocaleString('pt-BR')}–${fim.toLocaleString('pt-BR')}</strong> ` +
                 `de <strong class="text-white">${totalItens.toLocaleString('pt-BR')}</strong> registros ` +
                 `<span class="text-slate-500">(Exportar CSV baixa todos os ${totalItens.toLocaleString('pt-BR')})</span>`;
@@ -1937,21 +2045,28 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 }
             }
 
-            let htmlBtns = '';
-            htmlBtns += `<button type="button" onclick="irParaPagina(1)" ${PAGINA_ATUAL === 1 ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === 1)}" title="Primeira página">&laquo;</button>`;
-            htmlBtns += `<button type="button" onclick="irParaPagina(${PAGINA_ATUAL - 1})" ${PAGINA_ATUAL === 1 ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === 1)}">Anterior</button>`;
+            slots.forEach(({ bar, info, ctrl, rolar }) => {
+                if (!bar || !info || !ctrl) return;
+                bar.classList.remove('hidden');
+                info.innerHTML = infoHtml;
 
-            paginas.forEach(p => {
-                if (p === '...') {
-                    htmlBtns += `<span class="px-1.5 text-slate-500">…</span>`;
-                } else {
-                    htmlBtns += `<button type="button" onclick="irParaPagina(${p})" class="${btnCls(false, p === PAGINA_ATUAL)}">${p}</button>`;
-                }
+                const rFlag = rolar ? 'true' : 'false';
+                let htmlBtns = '';
+                htmlBtns += `<button type="button" onclick="irParaPagina(1, ${rFlag})" ${PAGINA_ATUAL === 1 ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === 1)}" title="Primeira página">&laquo;</button>`;
+                htmlBtns += `<button type="button" onclick="irParaPagina(${PAGINA_ATUAL - 1}, ${rFlag})" ${PAGINA_ATUAL === 1 ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === 1)}">Anterior</button>`;
+
+                paginas.forEach(p => {
+                    if (p === '...') {
+                        htmlBtns += `<span class="px-1.5 text-slate-500">…</span>`;
+                    } else {
+                        htmlBtns += `<button type="button" onclick="irParaPagina(${p}, ${rFlag})" class="${btnCls(false, p === PAGINA_ATUAL)}">${p}</button>`;
+                    }
+                });
+
+                htmlBtns += `<button type="button" onclick="irParaPagina(${PAGINA_ATUAL + 1}, ${rFlag})" ${PAGINA_ATUAL === totalPaginas ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === totalPaginas)}">Próxima</button>`;
+                htmlBtns += `<button type="button" onclick="irParaPagina(${totalPaginas}, ${rFlag})" ${PAGINA_ATUAL === totalPaginas ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === totalPaginas)}" title="Última página">&raquo;</button>`;
+                ctrl.innerHTML = htmlBtns;
             });
-
-            htmlBtns += `<button type="button" onclick="irParaPagina(${PAGINA_ATUAL + 1})" ${PAGINA_ATUAL === totalPaginas ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === totalPaginas)}">Próxima</button>`;
-            htmlBtns += `<button type="button" onclick="irParaPagina(${totalPaginas})" ${PAGINA_ATUAL === totalPaginas ? 'disabled' : ''} class="${btnCls(PAGINA_ATUAL === totalPaginas)}" title="Última página">&raquo;</button>`;
-            ctrlEl.innerHTML = htmlBtns;
         }
 
         function renderTabela(lista) {
@@ -1960,7 +2075,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
 
             if (!total) {
                 document.getElementById('label-contagem-tabela').innerText = '0 registro(s) listado(s)';
-                document.getElementById('paginacao-anomalias')?.classList.add('hidden');
+                ocultarPaginacao();
                 tbody.innerHTML = `
                     <tr>
                         <td colspan="10" class="py-12 text-center">
