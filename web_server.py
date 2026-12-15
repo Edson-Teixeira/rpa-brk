@@ -1437,9 +1437,12 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-400 mr-1"><i class="fa-regular fa-calendar mr-1"></i>Período:</span>
                     <button onclick="aplicarAtalhoPeriodo('hoje')" data-periodo="hoje" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Hoje</button>
+                    <button onclick="aplicarAtalhoPeriodo('ontem')" data-periodo="ontem" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Ontem</button>
+                    <button onclick="aplicarAtalhoPeriodo('semana')" data-periodo="semana" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Semana Atual</button>
                     <button onclick="aplicarAtalhoPeriodo('7d')" data-periodo="7d" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">7 dias</button>
-                    <button onclick="aplicarAtalhoPeriodo('30d')" data-periodo="30d" class="btn-periodo px-2.5 py-1 rounded-lg bg-blue-600/30 text-blue-200 text-xs font-semibold border border-blue-500/40 transition">30 dias</button>
-                    <button onclick="aplicarAtalhoPeriodo('medicao')" data-periodo="medicao" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Medição (16 a 15)</button>
+                    <button onclick="aplicarAtalhoPeriodo('ciclo_atual')" data-periodo="ciclo_atual" class="btn-periodo px-2.5 py-1 rounded-lg bg-blue-600/30 text-blue-200 text-xs font-semibold border border-blue-500/60 transition">Ciclo Atual (16–15)</button>
+                    <button onclick="aplicarAtalhoPeriodo('ciclo_anterior')" data-periodo="ciclo_anterior" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Ciclo Anterior</button>
+                    <button onclick="aplicarAtalhoPeriodo('30d')" data-periodo="30d" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">30 dias</button>
                     <button onclick="aplicarAtalhoPeriodo('tudo')" data-periodo="tudo" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Todo o Histórico</button>
                 </div>
                 <div id="barra-medias" class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400">
@@ -1858,15 +1861,28 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
 
             if (tipo === 'hoje') {
                 ini = fim;
+            } else if (tipo === 'ontem') {
+                const d = new Date(hoje);
+                d.setDate(d.getDate() - 1);
+                ini = toISO(d);
+                fim = ini;
+            } else if (tipo === 'semana') {
+                const dow = (hoje.getDay() + 6) % 7; // Seg = 0
+                const dIni = new Date(hoje);
+                dIni.setDate(hoje.getDate() - dow);
+                const dFim = new Date(dIni);
+                dFim.setDate(dIni.getDate() + 6);
+                ini = toISO(dIni);
+                fim = toISO(dFim);
             } else if (tipo === '7d') {
                 const d = new Date(hoje);
-                d.setDate(d.getDate() - 7);
+                d.setDate(d.getDate() - 6);
                 ini = toISO(d);
             } else if (tipo === '30d') {
                 const d = new Date(hoje);
-                d.setDate(d.getDate() - 30);
+                d.setDate(d.getDate() - 29);
                 ini = toISO(d);
-            } else if (tipo === 'medicao') {
+            } else if (tipo === 'ciclo_atual' || tipo === 'medicao') {
                 // Período de medição BRK: dia 16 do mês anterior até dia 15 do mês atual (ou 16 atual a 15 próximo)
                 const y = hoje.getFullYear();
                 const m = hoje.getMonth();
@@ -1876,6 +1892,16 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 } else {
                     ini = toISO(new Date(y, m - 1, 16));
                     fim = toISO(new Date(y, m, 15));
+                }
+            } else if (tipo === 'ciclo_anterior') {
+                const y = hoje.getFullYear();
+                const m = hoje.getMonth();
+                if (hoje.getDate() >= 16) {
+                    ini = toISO(new Date(y, m - 1, 16));
+                    fim = toISO(new Date(y, m, 15));
+                } else {
+                    ini = toISO(new Date(y, m - 2, 16));
+                    fim = toISO(new Date(y, m - 1, 15));
                 }
             } else if (tipo === 'tudo') {
                 ini = '';
@@ -1888,8 +1914,8 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
             document.querySelectorAll('.btn-periodo').forEach(b => {
                 const ativo = b.getAttribute('data-periodo') === tipo;
                 b.className = ativo
-                    ? 'btn-periodo px-3 py-1 rounded-lg bg-blue-600/30 text-blue-200 text-xs font-semibold border border-blue-500/40 transition'
-                    : 'btn-periodo px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition';
+                    ? 'btn-periodo px-2.5 py-1 rounded-lg bg-blue-600/30 text-blue-200 text-xs font-semibold border border-blue-500/60 transition'
+                    : 'btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition';
             });
 
             carregarAnomalias();
@@ -2777,7 +2803,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
 
         document.addEventListener('DOMContentLoaded', () => {
             initImportDropzone();
-            aplicarAtalhoPeriodo('30d');
+            aplicarAtalhoPeriodo('ciclo_atual');
         });
     </script>
 </body>
