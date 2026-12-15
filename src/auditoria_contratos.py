@@ -21,8 +21,10 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "codigo": "fiscalizacao",
         "slug": "fiscalizacao",
         "titulo": "Auditoria de Fiscalização",
-        "subtitulo": "Ordens de Serviço, BM, Concluídas/Não Concluídas por Equipe, Dia, Semana e Ciclo",
+        "subtitulo": "Ordens de Serviço, Diagnóstico (Secundária) e BM consolidado por Equipe, Dia, Semana e Ciclo",
         "tabela": "brk_fiscalizacao",
+        "tabela_exibicao": "brk_fiscalizacao + brk_fisca_secundaria",
+        "tabela_secundaria": "brk_fisca_secundaria",
         "tabela_valores": "brk_fisca_valores",
         "excluir_vistoria_padrao": True,
         "icone": "fa-clipboard-check",
@@ -93,13 +95,53 @@ STATUS_PENDENTE_SQL = "LOWER(TRIM(COALESCE(t.status_atividade, ''))) IN ('penden
 
 
 def _build_from_clause(meta: Dict[str, Any]) -> str:
-    """Monta cláusula FROM com LEFT JOIN na tabela de valores (quando existir) para precificação resiliente."""
+    """
+    Monta cláusula FROM com:
+      - UNION ALL da tabela secundária (brk_fisca_secundaria -> Diagnóstico) quando configurada;
+      - LEFT JOIN na tabela de valores (quando existir) para precificação resiliente.
+    """
     tbl = meta["tabela"]
+    tbl_sec = meta.get("tabela_secundaria")
     tbl_val = meta.get("tabela_valores")
+
+    if tbl_sec == "brk_fisca_secundaria":
+        base_src = (
+            "("
+            "  SELECT "
+            "    id, data, ordem_servico, cdc_matricula::text AS cdc_matricula, "
+            "    recurso, nome_equipe, status_atividade, habilidade_trabalho, tipo_servico, "
+            "    endereco, bairro, cidade, inicio_fim, prazo_cliente, fim, valor_servico, valido "
+            "  FROM brk_fiscalizacao "
+            "  UNION ALL "
+            "  SELECT "
+            "    (-id)::bigint AS id, "
+            "    data, "
+            "    ('DIAG-' || COALESCE(object_id::text, id::text)) AS ordem_servico, "
+            "    COALESCE(cdc, '') AS cdc_matricula, "
+            "    COALESCE(equipe, '') AS recurso, "
+            "    COALESCE(equipe, '') AS nome_equipe, "
+            "    'concluído'::varchar AS status_atividade, "
+            "    'DIAGNÓSTICO DE CAMPO (SECUNDÁRIA)'::text AS habilidade_trabalho, "
+            "    'Diagnóstico'::varchar AS tipo_servico, "
+            "    TRIM(CONCAT_WS(', ', NULLIF(TRIM(logradouro), ''), NULLIF(TRIM(numero_imovel), ''))) AS endereco, "
+            "    COALESCE(situacao_imovel, '')::varchar AS bairro, "
+            "    (CASE WHEN LOWER(COALESCE(possivel_clandestino, '')) = 'sim' THEN 'Possível Clandestino' ELSE '' END)::varchar AS cidade, "
+            "    COALESCE(to_char(creation_date, 'HH24:MI'), '')::varchar AS inicio_fim, "
+            "    NULL::timestamp without time zone AS prazo_cliente, "
+            "    NULL::time without time zone AS fim, "
+            "    COALESCE(valor_servico, 17.26)::numeric AS valor_servico, "
+            "    TRUE AS valido "
+            "  FROM brk_fisca_secundaria "
+            "  WHERE data IS NOT NULL "
+            ") t"
+        )
+    else:
+        base_src = f"{tbl} t"
+
     if not tbl_val:
-        return f"{tbl} t"
+        return base_src
     return (
-        f"{tbl} t "
+        f"{base_src} "
         f"LEFT JOIN ("
         f"  SELECT UPPER(TRIM(tipo_servico)) AS tipo_norm, MAX(valor_servico) AS valor_servico "
         f"  FROM {tbl_val} GROUP BY 1"
@@ -879,7 +921,7 @@ def render_html_auditoria_contrato(contrato: str, user: Dict[str, Any]) -> str:
         HTML_AUDITORIA_CONTRATO
         .replace("{{TITULO}}", html.escape(meta["titulo"]))
         .replace("{{SUBTITULO}}", html.escape(meta["subtitulo"]))
-        .replace("{{TABELA}}", html.escape(meta["tabela"]))
+        .replace("{{TABELA}}", html.escape(meta.get("tabela_exibicao") or meta["tabela"]))
         .replace("{{BADGE_TEXTO}}", html.escape(meta["badge"]))
         .replace("{{BADGE_CLS}}", cor_badge_cls)
         .replace("{{LOGO_HTML}}", logo_html)
