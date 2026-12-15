@@ -2961,6 +2961,12 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 equipe = qs.get("equipe", [""])[0].strip()
                 status_filtro = qs.get("status", ["todos"])[0].strip().lower()
                 busca = qs.get("busca", [""])[0]
+                inc_vist_raw = qs.get("incluir_vistorias", [""])[0].strip().lower()
+                incluir_vistorias = (
+                    inc_vist_raw in ("1", "true", "yes")
+                    if inc_vist_raw != ""
+                    else None
+                )
                 try:
                     pagina = int(qs.get("pagina", ["1"])[0])
                 except Exception:
@@ -2980,6 +2986,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     busca=busca,
                     pagina=pagina,
                     por_pagina=por_pagina,
+                    incluir_vistorias=incluir_vistorias,
                 )
                 self._send_json(200, dados)
             except Exception as e:
@@ -3010,6 +3017,12 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 status_filtro = qs.get("status", ["todos"])[0].strip().lower()
                 busca = qs.get("busca", [""])[0]
                 tipo_export = qs.get("tipo", ["os"])[0].strip().lower()
+                inc_vist_raw = qs.get("incluir_vistorias", [""])[0].strip().lower()
+                incluir_vistorias = (
+                    inc_vist_raw in ("1", "true", "yes")
+                    if inc_vist_raw != ""
+                    else None
+                )
 
                 payload, fname = exportar_csv_auditoria_contrato(
                     contrato=contrato_cod,
@@ -3020,6 +3033,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     equipe=equipe,
                     status_filtro=status_filtro,
                     busca=busca,
+                    incluir_vistorias=incluir_vistorias,
                 )
                 self.send_response(200)
                 self.send_header("Content-Type", "text/csv; charset=utf-8")

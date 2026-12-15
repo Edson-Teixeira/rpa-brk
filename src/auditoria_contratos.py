@@ -23,6 +23,8 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "titulo": "Auditoria de Fiscalização",
         "subtitulo": "Ordens de Serviço, BM, Concluídas/Não Concluídas por Equipe, Dia, Semana e Ciclo",
         "tabela": "brk_fiscalizacao",
+        "tabela_valores": "brk_fisca_valores",
+        "excluir_vistoria_padrao": True,
         "icone": "fa-clipboard-check",
         "badge": "Fiscalização Terceiros",
         "cor": "sky",
@@ -32,10 +34,10 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "tem_endereco": True,
         "tem_inicio_fim": True,
         "fim_eh_time": True,
-        "equipe_sql": "COALESCE(NULLIF(TRIM(nome_equipe), ''), NULLIF(TRIM(recurso), ''), 'Sem Equipe')",
-        "valor_sql": "COALESCE(valor_servico, 0)",
-        "valido_sql": "COALESCE(valido, TRUE) = TRUE AND COALESCE(TRIM(ordem_servico), '') <> ''",
-        "servico_sql": "COALESCE(NULLIF(TRIM(habilidade_trabalho), ''), NULLIF(TRIM(tipo_servico), ''), 'Sem Serviço')",
+        "equipe_sql": "COALESCE(NULLIF(TRIM(t.nome_equipe), ''), NULLIF(TRIM(t.recurso), ''), 'Sem Equipe')",
+        "valor_sql": "COALESCE(NULLIF(t.valor_servico, 0), v.valor_servico, 0)",
+        "valido_sql": "COALESCE(t.valido, TRUE) = TRUE AND COALESCE(TRIM(t.ordem_servico), '') <> ''",
+        "servico_sql": "COALESCE(NULLIF(TRIM(t.habilidade_trabalho), ''), NULLIF(TRIM(t.tipo_servico), ''), 'Sem Serviço')",
     },
     "hidrometro": {
         "codigo": "hidrometro",
@@ -43,6 +45,8 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "titulo": "Auditoria de Hidrômetro",
         "subtitulo": "Ordens de Serviço, BM, Concluídas/Não Concluídas por Equipe, Dia, Semana e Ciclo",
         "tabela": "brk_hidrometro",
+        "tabela_valores": "brk_hidro_valores",
+        "excluir_vistoria_padrao": False,
         "icone": "fa-gauge-high",
         "badge": "Hidrometria",
         "cor": "cyan",
@@ -52,10 +56,10 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "tem_endereco": True,
         "tem_inicio_fim": True,
         "fim_eh_time": False,
-        "equipe_sql": "COALESCE(NULLIF(TRIM(nome_equipe), ''), NULLIF(TRIM(recurso), ''), 'Sem Equipe')",
-        "valor_sql": "COALESCE(valor_servico, 0)",
-        "valido_sql": "COALESCE(valido, TRUE) = TRUE AND COALESCE(TRIM(ordem_servico), '') <> ''",
-        "servico_sql": "COALESCE(NULLIF(TRIM(habilidade_trabalho), ''), 'Sem Serviço')",
+        "equipe_sql": "COALESCE(NULLIF(TRIM(t.nome_equipe), ''), NULLIF(TRIM(t.recurso), ''), 'Sem Equipe')",
+        "valor_sql": "COALESCE(NULLIF(t.valor_servico, 0), v.valor_servico, 0)",
+        "valido_sql": "COALESCE(t.valido, TRUE) = TRUE AND COALESCE(TRIM(t.ordem_servico), '') <> ''",
+        "servico_sql": "COALESCE(NULLIF(TRIM(t.habilidade_trabalho), ''), 'Sem Serviço')",
     },
     "pavimento_operacional": {
         "codigo": "pavimento_operacional",
@@ -63,6 +67,8 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "titulo": "Auditoria de Pavimento Operacional",
         "subtitulo": "Ordens de Serviço, BM, Metragem e Conclusão por Equipe, Dia, Semana e Ciclo",
         "tabela": "brk_pav_opera",
+        "tabela_valores": None,
+        "excluir_vistoria_padrao": True,
         "icone": "fa-road",
         "badge": "Pavimento Operacional",
         "cor": "emerald",
@@ -72,18 +78,33 @@ AUDITORIA_CONTRATO_META: Dict[str, Dict[str, Any]] = {
         "tem_endereco": False,
         "tem_inicio_fim": False,
         "fim_eh_time": False,
-        "equipe_sql": "COALESCE(NULLIF(TRIM(recurso), ''), 'Sem Equipe')",
-        "valor_sql": "COALESCE(total, 0)",
-        "valido_sql": "COALESCE(TRIM(ordem_servico), '') <> ''",
-        "servico_sql": "COALESCE(NULLIF(TRIM(habilidade_trabalho), ''), 'Sem Serviço')",
+        "equipe_sql": "COALESCE(NULLIF(TRIM(t.recurso), ''), 'Sem Equipe')",
+        "valor_sql": "COALESCE(t.total, 0)",
+        "valido_sql": "COALESCE(TRIM(t.ordem_servico), '') <> ''",
+        "servico_sql": "COALESCE(NULLIF(TRIM(t.habilidade_trabalho), ''), 'Sem Serviço')",
     },
 }
 
-STATUS_CONCLUIDO_SQL = "LOWER(TRIM(COALESCE(status_atividade, ''))) IN ('concluído', 'concluido', 'complete')"
-STATUS_NAO_CONCLUIDO_SQL = "LOWER(TRIM(COALESCE(status_atividade, ''))) IN ('não concluído', 'nao concluido', 'notdone')"
-STATUS_CANCELADO_SQL = "LOWER(TRIM(COALESCE(status_atividade, ''))) IN ('cancelado', 'cancelled', 'canceled')"
-STATUS_SUSPENSO_SQL = "LOWER(TRIM(COALESCE(status_atividade, ''))) IN ('suspenso', 'suspended')"
-STATUS_PENDENTE_SQL = "LOWER(TRIM(COALESCE(status_atividade, ''))) IN ('pendente', 'pending', 'iniciado', 'started', '')"
+STATUS_CONCLUIDO_SQL = "LOWER(TRIM(COALESCE(t.status_atividade, ''))) IN ('concluído', 'concluido', 'complete')"
+STATUS_NAO_CONCLUIDO_SQL = "LOWER(TRIM(COALESCE(t.status_atividade, ''))) IN ('não concluído', 'nao concluido', 'notdone')"
+STATUS_CANCELADO_SQL = "LOWER(TRIM(COALESCE(t.status_atividade, ''))) IN ('cancelado', 'cancelled', 'canceled')"
+STATUS_SUSPENSO_SQL = "LOWER(TRIM(COALESCE(t.status_atividade, ''))) IN ('suspenso', 'suspended')"
+STATUS_PENDENTE_SQL = "LOWER(TRIM(COALESCE(t.status_atividade, ''))) IN ('pendente', 'pending', 'iniciado', 'started', '')"
+
+
+def _build_from_clause(meta: Dict[str, Any]) -> str:
+    """Monta cláusula FROM com LEFT JOIN na tabela de valores (quando existir) para precificação resiliente."""
+    tbl = meta["tabela"]
+    tbl_val = meta.get("tabela_valores")
+    if not tbl_val:
+        return f"{tbl} t"
+    return (
+        f"{tbl} t "
+        f"LEFT JOIN ("
+        f"  SELECT UPPER(TRIM(tipo_servico)) AS tipo_norm, MAX(valor_servico) AS valor_servico "
+        f"  FROM {tbl_val} GROUP BY 1"
+        f") v ON v.tipo_norm = UPPER(TRIM(REGEXP_REPLACE(REGEXP_REPLACE(COALESCE(t.habilidade_trabalho, ''), '^\\d+', ''), '\\(\\d+/\\d+\\)$', '')))"
+    )
 
 
 def limpar_nome_servico(texto: str) -> str:
@@ -118,16 +139,20 @@ def _build_filters(
     status_filtro: str = "todos",
     busca: str = "",
     ignorar_status: bool = False,
+    incluir_vistorias: bool = True,
 ) -> Tuple[str, List[Any]]:
     """Monta cláusula WHERE e lista de parâmetros para o contrato."""
-    clauses = [meta["valido_sql"], "data IS NOT NULL", "data >= DATE '2020-01-01'"]
+    clauses = [meta["valido_sql"], "t.data IS NOT NULL", "t.data >= DATE '2020-01-01'"]
     params: List[Any] = []
 
+    if not incluir_vistorias:
+        clauses.append("UPPER(COALESCE(t.habilidade_trabalho, '')) NOT LIKE '%%VISTORIA%%'")
+
     if data_inicio:
-        clauses.append("data >= %s")
+        clauses.append("t.data >= %s")
         params.append(data_inicio)
     if data_fim:
-        clauses.append("data <= %s")
+        clauses.append("t.data <= %s")
         params.append(data_fim)
 
     eq_clean = (equipe or "").strip()
@@ -152,16 +177,16 @@ def _build_filters(
     if busca_clean:
         termo = f"%{busca_clean}%"
         search_fields = [
-            "COALESCE(ordem_servico, '') ILIKE %s",
-            "COALESCE(cdc_matricula::text, '') ILIKE %s",
+            "COALESCE(t.ordem_servico, '') ILIKE %s",
+            "COALESCE(t.cdc_matricula::text, '') ILIKE %s",
             f"{meta['equipe_sql']} ILIKE %s",
-            "COALESCE(habilidade_trabalho, '') ILIKE %s",
+            "COALESCE(t.habilidade_trabalho, '') ILIKE %s",
         ]
         params.extend([termo, termo, termo, termo])
         if meta["tem_endereco"]:
-            search_fields.append("COALESCE(bairro, '') ILIKE %s")
-            search_fields.append("COALESCE(cidade, '') ILIKE %s")
-            search_fields.append("COALESCE(endereco, '') ILIKE %s")
+            search_fields.append("COALESCE(t.bairro, '') ILIKE %s")
+            search_fields.append("COALESCE(t.cidade, '') ILIKE %s")
+            search_fields.append("COALESCE(t.endereco, '') ILIKE %s")
             params.extend([termo, termo, termo])
         clauses.append("(" + " OR ".join(search_fields) + ")")
 
@@ -178,6 +203,7 @@ def obter_auditoria_contrato(
     busca: str = "",
     pagina: int = 1,
     por_pagina: int = 50,
+    incluir_vistorias: Optional[bool] = None,
 ) -> Dict[str, Any]:
     """
     Retorna auditoria completa de um contrato (Fiscalização, Hidrômetro ou Pavimento Operacional):
@@ -192,11 +218,14 @@ def obter_auditoria_contrato(
         raise ValueError(f"Contrato não suportado para auditoria: {contrato}")
 
     meta = AUDITORIA_CONTRATO_META[contrato]
-    tbl = meta["tabela"]
+    from_sql = _build_from_clause(meta)
     eq_sql = meta["equipe_sql"]
     val_sql = meta["valor_sql"]
     srv_sql = meta["servico_sql"]
-    metr_sql = "COALESCE(metragem, 0)" if meta["tem_metragem"] else "0::numeric"
+    metr_sql = "COALESCE(t.metragem, 0)" if meta["tem_metragem"] else "0::numeric"
+
+    if incluir_vistorias is None:
+        incluir_vistorias = not bool(meta.get("excluir_vistoria_padrao", False))
 
     if data_inicio is None and data_fim is None:
         data_inicio, data_fim = calcular_ciclo_atual()
@@ -209,17 +238,20 @@ def obter_auditoria_contrato(
     por_pagina = min(200, max(10, int(por_pagina or 50)))
     offset = (pagina - 1) * por_pagina
 
-    # Filtros para KPIs / agrupamentos (respeitam data, equipe e busca; ignoram status para manter visão Concluídas vs Não Concluídas intacta)
+    # Filtros para KPIs / agrupamentos (respeitam data, equipe, vistorias e busca; ignoram status para manter visão Concluídas vs Não Concluídas intacta)
     where_base, params_base = _build_filters(
-        meta, data_inicio, data_fim, equipe=equipe, status_filtro=status_filtro, busca=busca, ignorar_status=True
+        meta, data_inicio, data_fim, equipe=equipe, status_filtro=status_filtro, busca=busca,
+        ignorar_status=True, incluir_vistorias=incluir_vistorias
     )
     # Filtros para listagem de OS (respeitam também status_filtro)
     where_os, params_os = _build_filters(
-        meta, data_inicio, data_fim, equipe=equipe, status_filtro=status_filtro, busca=busca, ignorar_status=False
+        meta, data_inicio, data_fim, equipe=equipe, status_filtro=status_filtro, busca=busca,
+        ignorar_status=False, incluir_vistorias=incluir_vistorias
     )
     # Filtros para dropdown de equipes (apenas data, para o usuário poder trocar de equipe livremente)
     where_eq_list, params_eq_list = _build_filters(
-        meta, data_inicio, data_fim, equipe="", status_filtro="todos", busca="", ignorar_status=True
+        meta, data_inicio, data_fim, equipe="", status_filtro="todos", busca="",
+        ignorar_status=True, incluir_vistorias=True
     )
 
     with get_db_connection() as conn:
@@ -241,8 +273,8 @@ def obter_auditoria_contrato(
                     COALESCE(SUM({val_sql}), 0) AS valor_total_geral,
                     COALESCE(SUM({metr_sql}) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS metragem_concluida,
                     COUNT(DISTINCT {eq_sql}) AS equipes_ativas,
-                    COUNT(DISTINCT data) AS dias_ativos
-                FROM {tbl}
+                    COUNT(DISTINCT t.data) AS dias_ativos
+                FROM {from_sql}
                 WHERE {where_base};
                 """,
                 params_base,
@@ -275,16 +307,16 @@ def obter_auditoria_contrato(
 
             # 2. Agrupamento Temporal (Dia / Semana / Ciclo 16-15)
             if agr == "dia":
-                periodo_ini_sql = "data"
-                periodo_fim_sql = "data"
+                periodo_ini_sql = "t.data"
+                periodo_fim_sql = "t.data"
             elif agr == "semana":
-                periodo_ini_sql = "DATE_TRUNC('week', data)::date"
-                periodo_fim_sql = "(DATE_TRUNC('week', data)::date + INTERVAL '6 days')::date"
+                periodo_ini_sql = "DATE_TRUNC('week', t.data)::date"
+                periodo_fim_sql = "(DATE_TRUNC('week', t.data)::date + INTERVAL '6 days')::date"
             else:
                 periodo_ini_sql = (
-                    "CASE WHEN EXTRACT(DAY FROM data) >= 16 "
-                    "THEN make_date(EXTRACT(YEAR FROM data)::int, EXTRACT(MONTH FROM data)::int, 16) "
-                    "ELSE (make_date(EXTRACT(YEAR FROM data)::int, EXTRACT(MONTH FROM data)::int, 1) "
+                    "CASE WHEN EXTRACT(DAY FROM t.data) >= 16 "
+                    "THEN make_date(EXTRACT(YEAR FROM t.data)::int, EXTRACT(MONTH FROM t.data)::int, 16) "
+                    "ELSE (make_date(EXTRACT(YEAR FROM t.data)::int, EXTRACT(MONTH FROM t.data)::int, 1) "
                     "- INTERVAL '1 month' + INTERVAL '15 days')::date END"
                 )
                 periodo_fim_sql = f"(({periodo_ini_sql}) + INTERVAL '1 month' - INTERVAL '1 day')::date"
@@ -302,7 +334,7 @@ def obter_auditoria_contrato(
                     COALESCE(SUM({val_sql}) FILTER (WHERE {STATUS_NAO_CONCLUIDO_SQL}), 0) AS valor_nao_concluido,
                     COALESCE(SUM({metr_sql}) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS metragem_bm,
                     COUNT(DISTINCT {eq_sql}) AS equipes_ativas
-                FROM {tbl}
+                FROM {from_sql}
                 WHERE {where_base}
                 GROUP BY 1, 2
                 ORDER BY 1 DESC
@@ -357,8 +389,8 @@ def obter_auditoria_contrato(
                     COALESCE(SUM({val_sql}) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS valor_bm,
                     COALESCE(SUM({val_sql}) FILTER (WHERE {STATUS_NAO_CONCLUIDO_SQL}), 0) AS valor_nao_concluido,
                     COALESCE(SUM({metr_sql}) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS metragem_bm,
-                    COUNT(DISTINCT data) AS dias_ativos
-                FROM {tbl}
+                    COUNT(DISTINCT t.data) AS dias_ativos
+                FROM {from_sql}
                 WHERE {where_base}
                 GROUP BY 1
                 ORDER BY valor_bm DESC, concluidas DESC, equipe ASC;
@@ -400,7 +432,7 @@ def obter_auditoria_contrato(
                     COALESCE(AVG(NULLIF({val_sql}, 0)) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS valor_unitario,
                     COALESCE(SUM({val_sql}) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS valor_bm,
                     COALESCE(SUM({metr_sql}) FILTER (WHERE {STATUS_CONCLUIDO_SQL}), 0) AS metragem_bm
-                FROM {tbl}
+                FROM {from_sql}
                 WHERE {where_base}
                 GROUP BY 1
                 ORDER BY valor_bm DESC, concluidas DESC;
@@ -438,7 +470,7 @@ def obter_auditoria_contrato(
             cur.execute(
                 f"""
                 SELECT DISTINCT {eq_sql} AS equipe
-                FROM {tbl}
+                FROM {from_sql}
                 WHERE {where_eq_list}
                 ORDER BY 1 ASC;
                 """,
@@ -447,25 +479,25 @@ def obter_auditoria_contrato(
             equipes_disponiveis = [r["equipe"] for r in cur.fetchall() if r.get("equipe")]
 
             # 6. Contagem e Lista Paginada de OS
-            cur.execute(f"SELECT COUNT(*) AS cnt FROM {tbl} WHERE {where_os};", params_os)
+            cur.execute(f"SELECT COUNT(*) AS cnt FROM {from_sql} WHERE {where_os};", params_os)
             total_os_filtradas = int((cur.fetchone() or {}).get("cnt") or 0)
 
-            tipo_srv_col = "COALESCE(tipo_servico, '') AS tipo_servico" if meta["tem_tipo_servico"] else "'' AS tipo_servico"
+            tipo_srv_col = "COALESCE(t.tipo_servico, '') AS tipo_servico" if meta["tem_tipo_servico"] else "'' AS tipo_servico"
             end_cols = (
-                "COALESCE(endereco, '') AS endereco, COALESCE(bairro, '') AS bairro, COALESCE(cidade, '') AS cidade"
+                "COALESCE(t.endereco, '') AS endereco, COALESCE(t.bairro, '') AS bairro, COALESCE(t.cidade, '') AS cidade"
                 if meta["tem_endereco"]
                 else "'' AS endereco, '' AS bairro, '' AS cidade"
             )
-            horario_col = "COALESCE(inicio_fim, '') AS inicio_fim" if meta["tem_inicio_fim"] else "'' AS inicio_fim"
+            horario_col = "COALESCE(t.inicio_fim, '') AS inicio_fim" if meta["tem_inicio_fim"] else "'' AS inicio_fim"
             if meta["tem_inicio_fim"] and meta["fim_eh_time"]:
                 prazo_ok_sql = (
-                    "CASE WHEN prazo_cliente IS NOT NULL AND fim IS NOT NULL "
-                    "THEN ((data + fim) <= prazo_cliente) ELSE NULL END AS no_prazo"
+                    "CASE WHEN t.prazo_cliente IS NOT NULL AND t.fim IS NOT NULL "
+                    "THEN ((t.data + t.fim) <= t.prazo_cliente) ELSE NULL END AS no_prazo"
                 )
             elif meta["tem_inicio_fim"]:
                 prazo_ok_sql = (
-                    "CASE WHEN prazo_cliente IS NOT NULL AND fim IS NOT NULL "
-                    "THEN (fim <= prazo_cliente) ELSE NULL END AS no_prazo"
+                    "CASE WHEN t.prazo_cliente IS NOT NULL AND t.fim IS NOT NULL "
+                    "THEN (t.fim <= t.prazo_cliente) ELSE NULL END AS no_prazo"
                 )
             else:
                 prazo_ok_sql = "NULL::boolean AS no_prazo"
@@ -473,13 +505,13 @@ def obter_auditoria_contrato(
             cur.execute(
                 f"""
                 SELECT
-                    id,
-                    data,
-                    to_char(data, 'DD/MM/YYYY') AS data_fmt,
-                    COALESCE(ordem_servico, '') AS ordem_servico,
-                    COALESCE(cdc_matricula::text, '') AS cdc_matricula,
+                    t.id,
+                    t.data,
+                    to_char(t.data, 'DD/MM/YYYY') AS data_fmt,
+                    COALESCE(t.ordem_servico, '') AS ordem_servico,
+                    COALESCE(t.cdc_matricula::text, '') AS cdc_matricula,
                     {eq_sql} AS equipe,
-                    COALESCE(status_atividade, '') AS status_atividade,
+                    COALESCE(t.status_atividade, '') AS status_atividade,
                     CASE
                         WHEN {STATUS_CONCLUIDO_SQL} THEN 'CONCLUIDA'
                         WHEN {STATUS_NAO_CONCLUIDO_SQL} THEN 'NAO_CONCLUIDA'
@@ -487,17 +519,17 @@ def obter_auditoria_contrato(
                         WHEN {STATUS_SUSPENSO_SQL} THEN 'SUSPENSA'
                         ELSE 'PENDENTE'
                     END AS status_grupo,
-                    COALESCE(habilidade_trabalho, '') AS habilidade_trabalho,
+                    COALESCE(t.habilidade_trabalho, '') AS habilidade_trabalho,
                     {tipo_srv_col},
                     {end_cols},
                     {horario_col},
-                    to_char(prazo_cliente, 'DD/MM/YYYY HH24:MI') AS prazo_fmt,
+                    to_char(t.prazo_cliente, 'DD/MM/YYYY HH24:MI') AS prazo_fmt,
                     {prazo_ok_sql},
                     {val_sql} AS valor_servico,
                     {metr_sql} AS metragem
-                FROM {tbl}
+                FROM {from_sql}
                 WHERE {where_os}
-                ORDER BY data DESC, id DESC
+                ORDER BY t.data DESC, t.id DESC
                 LIMIT %s OFFSET %s;
                 """,
                 params_os + [por_pagina, offset],
@@ -525,6 +557,7 @@ def obter_auditoria_contrato(
             "equipe": equipe,
             "status": status_filtro,
             "busca": busca,
+            "incluir_vistorias": bool(incluir_vistorias),
         },
         "resumo": resumo,
         "por_periodo": por_periodo,
@@ -550,12 +583,15 @@ def exportar_csv_auditoria_contrato(
     equipe: str = "",
     status_filtro: str = "todos",
     busca: str = "",
+    incluir_vistorias: Optional[bool] = None,
 ) -> Tuple[bytes, str]:
     """Gera CSV PT-BR (delimitador ';' + BOM) das OS filtradas, BM por Serviço, Equipes ou Período."""
     if contrato not in AUDITORIA_CONTRATO_META:
         raise ValueError(f"Contrato inválido: {contrato}")
 
     meta = AUDITORIA_CONTRATO_META[contrato]
+    if incluir_vistorias is None:
+        incluir_vistorias = not bool(meta.get("excluir_vistoria_padrao", False))
     hoje_slug = get_agora_brt().strftime("%Y%m%d")
     tipo_norm = (tipo_export or "os").strip().lower()
 
@@ -573,6 +609,7 @@ def exportar_csv_auditoria_contrato(
             busca=busca,
             pagina=1,
             por_pagina=10,
+            incluir_vistorias=incluir_vistorias,
         )
         if tipo_norm == "bm":
             writer.writerow(["Servico", "Total OS", "Concluidas (BM)", "Nao Concluidas", "Valor Unitario (R$)", "Valor BM (R$)", "% BM"])
@@ -626,18 +663,19 @@ def exportar_csv_auditoria_contrato(
         data_inicio, data_fim = calcular_ciclo_atual()
 
     where_os, params_os = _build_filters(
-        meta, data_inicio, data_fim, equipe=equipe, status_filtro=status_filtro, busca=busca, ignorar_status=False
+        meta, data_inicio, data_fim, equipe=equipe, status_filtro=status_filtro, busca=busca,
+        ignorar_status=False, incluir_vistorias=incluir_vistorias
     )
-    tbl = meta["tabela"]
+    from_sql = _build_from_clause(meta)
     eq_sql = meta["equipe_sql"]
     val_sql = meta["valor_sql"]
-    metr_sql = "COALESCE(metragem, 0)" if meta["tem_metragem"] else "0::numeric"
+    metr_sql = "COALESCE(t.metragem, 0)" if meta["tem_metragem"] else "0::numeric"
     end_cols = (
-        "COALESCE(endereco, '') AS endereco, COALESCE(bairro, '') AS bairro, COALESCE(cidade, '') AS cidade"
+        "COALESCE(t.endereco, '') AS endereco, COALESCE(t.bairro, '') AS bairro, COALESCE(t.cidade, '') AS cidade"
         if meta["tem_endereco"]
         else "'' AS endereco, '' AS bairro, '' AS cidade"
     )
-    horario_col = "COALESCE(inicio_fim, '') AS inicio_fim" if meta["tem_inicio_fim"] else "'' AS inicio_fim"
+    horario_col = "COALESCE(t.inicio_fim, '') AS inicio_fim" if meta["tem_inicio_fim"] else "'' AS inicio_fim"
 
     writer.writerow([
         "Data", "Ordem de Servico", "CDC/Matricula", "Equipe", "Status",
@@ -649,20 +687,20 @@ def exportar_csv_auditoria_contrato(
             cur.execute(
                 f"""
                 SELECT
-                    to_char(data, 'DD/MM/YYYY') AS data_fmt,
-                    COALESCE(ordem_servico, '') AS ordem_servico,
-                    COALESCE(cdc_matricula::text, '') AS cdc_matricula,
+                    to_char(t.data, 'DD/MM/YYYY') AS data_fmt,
+                    COALESCE(t.ordem_servico, '') AS ordem_servico,
+                    COALESCE(t.cdc_matricula::text, '') AS cdc_matricula,
                     {eq_sql} AS equipe,
-                    COALESCE(status_atividade, '') AS status_atividade,
-                    COALESCE(habilidade_trabalho, '') AS habilidade_trabalho,
+                    COALESCE(t.status_atividade, '') AS status_atividade,
+                    COALESCE(t.habilidade_trabalho, '') AS habilidade_trabalho,
                     {end_cols},
                     {horario_col},
-                    to_char(prazo_cliente, 'DD/MM/YYYY HH24:MI') AS prazo_fmt,
+                    to_char(t.prazo_cliente, 'DD/MM/YYYY HH24:MI') AS prazo_fmt,
                     {val_sql} AS valor_servico,
                     {metr_sql} AS metragem
-                FROM {tbl}
+                FROM {from_sql}
                 WHERE {where_os}
-                ORDER BY data DESC, id DESC
+                ORDER BY t.data DESC, t.id DESC
                 LIMIT 50000;
                 """,
                 params_os,
@@ -835,6 +873,8 @@ def render_html_auditoria_contrato(contrato: str, user: Dict[str, Any]) -> str:
     hoje_iso = get_agora_brt().date().isoformat()
     api_base = f"/api/auditoria/{meta['slug']}"
 
+    incluir_vistorias_padrao = not bool(meta.get("excluir_vistoria_padrao", False))
+
     return (
         HTML_AUDITORIA_CONTRATO
         .replace("{{TITULO}}", html.escape(meta["titulo"]))
@@ -849,6 +889,7 @@ def render_html_auditoria_contrato(contrato: str, user: Dict[str, Any]) -> str:
         .replace("{{API_BASE}}", api_base)
         .replace("{{CONTRATO_CODIGO}}", meta["codigo"])
         .replace("{{TEM_METRAGEM_JS}}", "true" if meta["tem_metragem"] else "false")
+        .replace("{{INCLUIR_VISTORIAS_CHECKED}}", "checked" if incluir_vistorias_padrao else "")
         .replace("{{CICLO_INI}}", ciclo_ini.isoformat())
         .replace("{{CICLO_FIM}}", ciclo_fim.isoformat())
         .replace("{{HOJE_ISO}}", hoje_iso)
@@ -994,11 +1035,17 @@ HTML_AUDITORIA_CONTRATO = """<!DOCTYPE html>
                     <button onclick="aplicarPeriodo('todos')" data-preset="todos" class="btn-preset px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">Todos os Ciclos</button>
                 </div>
 
-                <div class="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800">
-                    <span class="text-[10px] font-semibold uppercase text-slate-500 px-2">Agrupar:</span>
-                    <button onclick="setAgrupamento('dia')" id="agr-dia" class="px-3 py-1 rounded-lg text-xs font-semibold transition bg-blue-600 text-white">Por Dia</button>
-                    <button onclick="setAgrupamento('semana')" id="agr-semana" class="px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">Por Semana</button>
-                    <button onclick="setAgrupamento('ciclo')" id="agr-ciclo" class="px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">Por Ciclo</button>
+                <div class="flex flex-wrap items-center gap-2">
+                    <label class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-slate-950/90 border border-slate-800 text-[11px] font-semibold text-slate-300 cursor-pointer hover:border-slate-700" title="Quando desmarcado, segue a regra do BM oficial excluindo habilidades com VISTORIA">
+                        <input type="checkbox" id="f-incluir-vistorias" {{INCLUIR_VISTORIAS_CHECKED}} onchange="carregarAuditoria(1)" class="accent-blue-500">
+                        <span>Incluir Vistorias</span>
+                    </label>
+                    <div class="flex items-center gap-1 bg-slate-950/90 p-1 rounded-xl border border-slate-800">
+                        <span class="text-[10px] font-semibold uppercase text-slate-500 px-2">Agrupar:</span>
+                        <button onclick="setAgrupamento('dia')" id="agr-dia" class="px-3 py-1 rounded-lg text-xs font-semibold transition bg-blue-600 text-white">Por Dia</button>
+                        <button onclick="setAgrupamento('semana')" id="agr-semana" class="px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">Por Semana</button>
+                        <button onclick="setAgrupamento('ciclo')" id="agr-ciclo" class="px-3 py-1 rounded-lg text-xs font-semibold transition text-slate-400 hover:text-white">Por Ciclo</button>
+                    </div>
                 </div>
             </div>
 
@@ -1367,9 +1414,11 @@ HTML_AUDITORIA_CONTRATO = """<!DOCTYPE html>
             const eq = document.getElementById('f-equipe').value;
             const st = document.getElementById('f-status').value;
             const b = document.getElementById('f-busca').value.trim();
+            const incVist = document.getElementById('f-incluir-vistorias').checked;
             if (di) p.set('data_inicio', di);
             if (df) p.set('data_fim', df);
             p.set('agrupamento', estado.agrupamento);
+            p.set('incluir_vistorias', incVist ? '1' : '0');
             if (eq) p.set('equipe', eq);
             if (st) p.set('status', st);
             if (b) p.set('busca', b);
