@@ -1368,6 +1368,14 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                     <input type="checkbox" id="f-revisadas" onchange="carregarAnomalias()" class="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0">
                     <span>Mostrar já aprovadas/corrigidas</span>
                 </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" id="f-com-print" onchange="carregarAnomalias()" class="rounded border-slate-700 bg-slate-900 text-sky-400 focus:ring-0">
+                    <span class="inline-flex items-center gap-1">
+                        <i class="fa-regular fa-image text-sky-400"></i>
+                        <span>Somente com print</span>
+                        <span id="badge-qtd-print" class="text-[11px] font-mono text-sky-300"></span>
+                    </span>
+                </label>
             </div>
         </div>
 
@@ -1783,6 +1791,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 const zer = document.getElementById('f-zeradas').checked ? '1' : '0';
                 const bai = document.getElementById('f-baixas').checked ? '1' : '0';
                 const rev = document.getElementById('f-revisadas').checked ? '1' : '0';
+                const comPrint = document.getElementById('f-com-print').checked ? '1' : '0';
                 const busca = document.getElementById('f-busca').value.trim();
 
                 if (di) params.set('data_inicio', di);
@@ -1793,6 +1802,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 params.set('incluir_zeradas', zer);
                 params.set('incluir_muito_baixas', bai);
                 params.set('incluir_revisadas', rev);
+                params.set('apenas_com_print', comPrint);
                 if (busca) params.set('busca', busca);
 
                 const res = await fetch('/api/pavimento/anomalias?' + params.toString());
@@ -1871,6 +1881,12 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
             document.getElementById('kpi-metragem-risco-detalhe').innerText = `${fmtPct(metrRisco, metrTotal)} da metragem total`;
             document.getElementById('kpi-metragem-aprovada').innerText = `${fmtNum(metrAprov)} m²`;
             document.getElementById('kpi-metragem-aprovada-detalhe').innerText = `${fmtPct(metrAprov, metrTotal)} da metragem total`;
+
+            const badgePrint = document.getElementById('badge-qtd-print');
+            if (badgePrint) {
+                const qtdPrint = Number(r.total_com_print || 0);
+                badgePrint.innerText = `(${qtdPrint.toLocaleString('pt-BR')})`;
+            }
         }
 
         function renderMedias(lista) {
@@ -2846,6 +2862,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                 incluir_zeradas = qs.get("incluir_zeradas", ["1"])[0] in ("1", "true", "yes")
                 incluir_muito_baixas = qs.get("incluir_muito_baixas", ["0"])[0] in ("1", "true", "yes")
                 incluir_revisadas = qs.get("incluir_revisadas", ["0"])[0] in ("1", "true", "yes")
+                apenas_com_print = qs.get("apenas_com_print", ["0"])[0] in ("1", "true", "yes")
                 busca = qs.get("busca", [""])[0]
 
                 dados = DatabaseService.obter_anomalias_pavimento(
@@ -2856,6 +2873,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     incluir_zeradas=incluir_zeradas,
                     incluir_muito_baixas=incluir_muito_baixas,
                     incluir_revisadas=incluir_revisadas,
+                    apenas_com_print=apenas_com_print,
                     busca=busca,
                 )
                 self._send_json(200, dados)

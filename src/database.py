@@ -835,6 +835,7 @@ class DatabaseService:
         incluir_zeradas: bool = True,
         incluir_muito_baixas: bool = False,
         incluir_revisadas: bool = False,
+        apenas_com_print: bool = False,
         busca: str = "",
         limite_linhas: Optional[int] = None,
     ) -> Dict[str, Any]:
@@ -1019,11 +1020,20 @@ class DatabaseService:
         altos = 0
         zeradas = 0
         muito_baixas = 0
+        total_com_print = 0
         valor_risco = Decimal("0.00")
         metragem_risco = Decimal("0.0000")
 
         for r in rows_raw:
             item = dict(r)
+            tem_print = (not bool(item.get("validado"))) and cls.existe_print_pavimento(
+                item.get("ordem_servico", "")
+            )
+            if tem_print:
+                total_com_print += 1
+            if apenas_com_print and not tem_print:
+                continue
+
             hab_up = (item["habilidade_trabalho"] or "").upper()
             if "MURETA" in hab_up:
                 tipo = "MURETA"
@@ -1081,9 +1091,7 @@ class DatabaseService:
             item["tipo_pavimento"] = tipo
             item["nivel_alerta"] = nivel
             item["motivo_alerta"] = motivo
-            item["tem_print"] = (not bool(item.get("validado"))) and cls.existe_print_pavimento(
-                item.get("ordem_servico", "")
-            )
+            item["tem_print"] = tem_print
             registros.append(item)
 
         return {
@@ -1095,10 +1103,12 @@ class DatabaseService:
                 "incluir_zeradas": incluir_zeradas,
                 "incluir_muito_baixas": incluir_muito_baixas,
                 "incluir_revisadas": incluir_revisadas,
+                "apenas_com_print": apenas_com_print,
                 "busca": busca,
             },
             "resumo": {
                 "total_alertas_pendentes": criticos + altos + zeradas + muito_baixas,
+                "total_com_print": total_com_print,
                 "criticos": criticos,
                 "altos": altos,
                 "zeradas": zeradas,
