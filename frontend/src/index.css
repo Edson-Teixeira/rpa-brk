@@ -1,0 +1,170 @@
+@import "tailwindcss";
+
+/* ============================================================================
+   SGA DUAL DESIGN SYSTEM
+   - Light = Estilo 05 (ERP Clássico Modernizado · Azul Marinho & Cinza Neutro)
+   - Dark  = Estilo 04 (Command Center · Carbono Neutro & Ciano Técnico)
+   ============================================================================ */
+
+:root,
+[data-theme="light"] {
+  --bg: #F1F3F5;
+  --surface: #FFFFFF;
+  --surface-alt: #F8F9FA;
+  --surface-zebra: #F8FAFC;
+  --surface-hover: #EFF6FF;
+  --header-bg: #1E3A5F;
+  --header-text: #FFFFFF;
+  --header-muted: #CBD5E1;
+  --header-border: #172E4D;
+  --border: #DCE1E7;
+  --border-subtle: #E9ECEF;
+  --text: #1E293B;
+  --text-strong: #0F172A;
+  --muted: #64748B;
+  --accent: #1E3A5F;
+  --accent-hover: #162D4B;
+  --accent-2: #2563EB;
+  --accent-2-hover: #1D4ED8;
+  --accent-text: #FFFFFF;
+  --accent-soft: #EFF6FF;
+  --accent-soft-border: #BFDBFE;
+  --accent-soft-text: #1E3A5F;
+  --ok: #15803D;
+  --ok-bg: #ECFDF5;
+  --ok-border: #BBF7D0;
+  --warn: #B45309;
+  --warn-bg: #FEF3C7;
+  --warn-border: #FDE68A;
+  --err: #BE123C;
+  --err-bg: #FFE4E6;
+  --err-border: #FECDD3;
+  --input-bg: #FFFFFF;
+  --bar-track: #E2E8F0;
+  --log-bg: #0F172A;
+  --log-text: #E2E8F0;
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="dark"] {
+  --bg: #0B0D10;
+  --surface: #13161B;
+  --surface-alt: #181C23;
+  --surface-zebra: #151920;
+  --surface-hover: #1D232E;
+  --header-bg: #111419;
+  --header-text: #F1F5F9;
+  --header-muted: #8B95A5;
+  --header-border: #23272F;
+  --border: #23272F;
+  --border-subtle: #1C2028;
+  --text: #E6E9EF;
+  --text-strong: #FFFFFF;
+  --muted: #8B95A5;
+  --accent: #38BDF8;
+  --accent-hover: #0EA5E9;
+  --accent-2: #38BDF8;
+  --accent-2-hover: #0EA5E9;
+  --accent-text: #0B0D10;
+  --accent-soft: #142434;
+  --accent-soft-border: #1E3A5F;
+  --accent-soft-text: #38BDF8;
+  --ok: #34D399;
+  --ok-bg: #0F2922;
+  --ok-border: #164E3F;
+  --warn: #F59E0B;
+  --warn-bg: #2B2111;
+  --warn-border: #4D3816;
+  --err: #FB7185;
+  --err-bg: #2D151B;
+  --err-border: #52202C;
+  --input-bg: #0E1116;
+  --bar-track: #23272F;
+  --log-bg: #080A0D;
+  --log-text: #CBD5E1;
+  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--bg);
+  color: var(--text);
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.mono {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+.erp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+.erp-input {
+  background: var(--input-bg);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 6px;
+  transition: border-color 120ms ease;
+}
+
+.erp-input:focus {
+  outline: none;
+  border-color: var(--accent-2);
+}
+
+.erp-btn-primary {
+  background: var(--accent);
+  color: var(--accent-text);
+  border-radius: 6px;
+  font-weight: 600;
+  transition: background-color 120ms ease, opacity 120ms ease;
+}
+
+.erp-btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+}
+
+.erp-btn-secondary {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-weight: 500;
+  transition: background-color 120ms ease;
+}
+
+.erp-btn-secondary:hover:not(:disabled) {
+  background: var(--surface-alt);
+}
+
+.erp-table th {
+  background: var(--surface-alt);
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+}
+
+.erp-table td {
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.erp-table tbody tr:nth-child(even) {
+  background: var(--surface-zebra);
+}
+
+.erp-table tbody tr:hover {
+  background: var(--surface-hover);
+}

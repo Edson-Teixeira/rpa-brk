@@ -1,5 +1,6 @@
 services:
   rpa-dashboard:
+    build: .
     image: rpa-brk-rpa-brk
     container_name: rpa_brk_dashboard
     init: true
@@ -15,14 +16,17 @@ services:
       - TZ=America/Sao_Paulo
       - HEADLESS=true
       - PORT=8090
+      - ENABLE_SCHEDULER=true
+      - FRONTEND_DIST_DIR=/opt/frontend_dist
     volumes:
       - ./downloads:/app/downloads
       - ./output:/app/output
       - ./logs:/app/logs
       - .:/app
-    command: python web_server.py
+    command: python api_server.py
 
   rpa-brk:
+    build: .
     image: rpa-brk-rpa-brk
     container_name: rpa_brk_worker
     init: true

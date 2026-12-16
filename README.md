@@ -27,13 +27,13 @@ O robô (`main.py`) executa as etapas abaixo de forma sequencial e resiliente:
 5. **Auditoria de Execução e Encerramento:** grava métricas da execução (duração, linhas coletadas, correções e status) no histórico do banco e executa logout formal para liberar a sessão no portal.
 
 ### 2. Agendamento Automático
-Tanto o servidor web integrado (`web_server.py`) quanto o agendador dedicado (`scheduler.py`) suportam rotinas automáticas no fuso horário de Brasília (`America/Sao_Paulo`):
+Tanto o servidor web integrado (`api_server.py`) quanto o agendador dedicado (`scheduler.py`) suportam rotinas automáticas no fuso horário de Brasília (`America/Sao_Paulo`):
 
 - **Coletas Parciais:** de `09:00` às `18:00` (a cada 1 hora) — atualiza os dados do dia corrente (`hoje`).
 - **Coleta Definitiva:** às `01:00` — consolida o fechamento do dia anterior (`ontem`).
 
 ### 3. Painel Web, Auditoria & BM por Contrato
-O painel web (`web_server.py`) roda com servidor HTTP multithread e interface responsiva em tema escuro:
+O painel web é servido por **FastAPI + Uvicorn (`api_server.py`)** com interface em **React + Vite + TypeScript + Tailwind CSS (`frontend/`)**, com alternância instantânea entre **Modo Light (ERP Moderno)** e **Modo Dark (Command Center)**:
 
 - **Dashboard Administrativo (`/`):**
   - Visão do próximo e último disparo, status em tempo real, volume consolidado no banco, histórico de execuções e visualizador de logs ao vivo.
@@ -69,8 +69,10 @@ Gerenciado por `src/web_auth.py`:
 .
 ├── main.py                        # Orquestrador CLI da pipeline RPA
 ├── scheduler.py                   # Agendador standalone (parciais 09h-18h e definitiva 01h)
-├── web_server.py                  # Servidor Web: dashboard admin, APIs e auditoria de pavimento
-├── Dockerfile                     # Imagem containerizada (Python + navegador headless)
+├── api_server.py                  # Servidor Web oficial (FastAPI + Uvicorn + SPA + Agendador)
+├── web_server.py                  # Servidor Web legado (mantido como fallback)
+├── frontend/                      # SPA React + Vite + TypeScript (Modo Light 05 / Dark 04)
+├── Dockerfile                     # Imagem multi-stage (Node 22 + Python 3.12 + Chrome headless)
 ├── docker-compose.yml             # Orquestração dos serviços dashboard e worker
 ├── requirements.txt               # Dependências Python
 ├── .env.example                   # Modelo de variáveis de ambiente (sem credenciais reais)
@@ -80,7 +82,8 @@ Gerenciado por `src/web_auth.py`:
     ├── auth.py                    # Autenticação, tratamento de sessão e logout no portal de campo
     ├── database.py                # Persistência PostgreSQL, regras de negócio, revisões e auditoria
     ├── web_auth.py                # Usuários, hash de senha, sessões HMAC e controle multi-contrato
-    ├── auditoria_contratos.py     # Consultas analíticas, exportação CSV e UI das auditorias por contrato
+    ├── auditoria_contratos.py     # Consultas analíticas e exportação CSV das auditorias por contrato
+    ├── contrato_bases.py          # Importação/Exportação unificada (XLSX/CSV) para todos os contratos
     ├── pavimento_importer.py      # Importador de planilhas (.xlsx/.csv) com proteção de validados
     └── modules/
         ├── fiscalizacao.py        # Navegação, filtro de data e exportação de Fiscalização
@@ -152,8 +155,11 @@ O painel ficará disponível na porta configurada em `PORT` (padrão: `http://lo
 # Instalar dependências
 pip install -r requirements.txt
 
-# Iniciar o painel web + agendador integrado
-python3 web_server.py
+# Compilar o frontend React (se ainda não compilado)
+cd frontend && npm install && npm run build && cd ..
+
+# Iniciar o painel web + agendador integrado (porta padrão 8090)
+python3 api_server.py
 
 # Executar a pipeline RPA manualmente para D-1 (ontem)
 python3 main.py

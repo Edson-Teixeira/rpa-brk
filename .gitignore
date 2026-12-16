@@ -18,3 +18,8 @@ logs/
 legado/
 screenshots/
 scratch/
+
+# Frontend build & dependencies
+frontend/node_modules/
+frontend/dist/
+*.tsbuildinfo
