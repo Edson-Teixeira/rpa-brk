@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Calendar,
   Check,
+  ExternalLink,
   Image as ImageIcon,
   Pencil,
   RotateCcw,
@@ -625,48 +626,72 @@ export function AuditoriaPavimentoPage() {
       {/* Modal Ver Print */}
       {printItem && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center p-4"
-          style={{ background: 'rgba(0,0,0,0.65)' }}
+          className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
+          style={{ background: 'rgba(0,0,0,0.72)' }}
           onClick={(e) => { if (e.target === e.currentTarget) setPrintItem(null); }}
         >
-          <div className="erp-card w-full max-w-4xl max-h-[90vh] flex flex-col overflow-hidden">
-            <div className="px-5 py-3 border-b flex items-center justify-between" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}>
-              <div>
+          <div className="erp-card w-[96vw] max-w-[1440px] max-h-[95vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}>
+              <div className="min-w-0">
                 <div className="text-sm font-bold mono">{printItem.ordem_servico} · {formatM2(printItem.metragem)}</div>
-                <div className="text-xs" style={{ color: 'var(--muted)' }}>{printItem.recurso} · {printItem.habilidade_trabalho}</div>
+                <div className="text-xs truncate" style={{ color: 'var(--muted)' }}>{printItem.recurso} · {printItem.habilidade_trabalho}</div>
               </div>
-              <button onClick={() => setPrintItem(null)} className="erp-btn-secondary p-1.5 cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <a
+                  href={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${Date.now()}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="erp-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
+                  title="Abrir imagem original em uma nova aba"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  <span>Abrir em nova aba</span>
+                </a>
+                <button onClick={() => setPrintItem(null)} className="erp-btn-secondary p-1.5 cursor-pointer" title="Fechar">
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
-            <div className="p-4 overflow-auto flex-1 flex items-center justify-center" style={{ background: 'var(--bg)' }}>
+            <div className="p-3 sm:p-4 overflow-auto flex-1 flex items-center justify-center" style={{ background: 'var(--bg)' }}>
               <img
                 src={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${Date.now()}`}
                 alt={`Print OS ${printItem.ordem_servico}`}
-                className="max-w-full max-h-[65vh] rounded border"
+                className="w-full h-auto max-h-[80vh] object-contain rounded border"
                 style={{ borderColor: 'var(--border)' }}
               />
             </div>
-            <div className="px-5 py-3 border-t flex justify-end gap-2" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}>
-              <button
-                onClick={() => {
-                  const target = printItem;
-                  setPrintItem(null);
-                  setEditItem(target);
-                  setEditMetragem(String(target.metragem));
-                  setEditObs(target.observacao_revisao || '');
-                }}
-                className="erp-btn-secondary px-4 py-2 text-xs cursor-pointer"
+            <div className="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-2" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}>
+              <a
+                href={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${Date.now()}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs inline-flex items-center gap-1.5 hover:underline"
+                style={{ color: 'var(--accent-soft-text)' }}
               >
-                Corrigir Metragem
-              </button>
-              <button
-                disabled={savingRev}
-                onClick={() => salvarRevisao(printItem, 'APROVADO')}
-                className="erp-btn-primary px-4 py-2 text-xs cursor-pointer"
-              >
-                Aprovar & Proteger OS
-              </button>
+                <ExternalLink className="w-3.5 h-3.5" />
+                <span>Visualizar imagem em tamanho real (nova aba)</span>
+              </a>
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={() => {
+                    const target = printItem;
+                    setPrintItem(null);
+                    setEditItem(target);
+                    setEditMetragem(String(target.metragem));
+                    setEditObs(target.observacao_revisao || '');
+                  }}
+                  className="erp-btn-secondary px-4 py-2 text-xs cursor-pointer"
+                >
+                  Corrigir Metragem
+                </button>
+                <button
+                  disabled={savingRev}
+                  onClick={() => salvarRevisao(printItem, 'APROVADO')}
+                  className="erp-btn-primary px-4 py-2 text-xs cursor-pointer"
+                >
+                  Aprovar & Proteger OS
+                </button>
+              </div>
             </div>
           </div>
         </div>
