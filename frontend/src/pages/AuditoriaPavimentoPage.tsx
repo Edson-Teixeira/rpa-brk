@@ -58,10 +58,20 @@ export function AuditoriaPavimentoPage() {
 
   // Modais
   const [printItem, setPrintItem] = useState<PavimentoRegistro | null>(null);
+  const [printTs, setPrintTs] = useState<number>(0);
+  const [printMetragem, setPrintMetragem] = useState('');
+  const [printObs, setPrintObs] = useState('');
   const [editItem, setEditItem] = useState<PavimentoRegistro | null>(null);
   const [editMetragem, setEditMetragem] = useState('');
   const [editObs, setEditObs] = useState('');
   const [savingRev, setSavingRev] = useState(false);
+
+  const abrirModalPrint = (item: PavimentoRegistro) => {
+    setPrintItem(item);
+    setPrintTs(Date.now());
+    setPrintMetragem(String(item.metragem));
+    setPrintObs(item.observacao_revisao || '');
+  };
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -506,7 +516,7 @@ export function AuditoriaPavimentoPage() {
                         <button
                           type="button"
                           disabled={!item.tem_print}
-                          onClick={() => item.tem_print && setPrintItem(item)}
+                          onClick={() => item.tem_print && abrirModalPrint(item)}
                           title={
                             item.tem_print
                               ? 'Ver print de evidência capturado pelo RPA'
@@ -623,22 +633,26 @@ export function AuditoriaPavimentoPage() {
         )}
       </section>
 
-      {/* Modal Ver Print */}
+      {/* Modal Ver Print + Correção Inline */}
       {printItem && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center p-2 sm:p-4"
           style={{ background: 'rgba(0,0,0,0.72)' }}
           onClick={(e) => { if (e.target === e.currentTarget) setPrintItem(null); }}
         >
-          <div className="erp-card w-[96vw] max-w-[1440px] max-h-[95vh] flex flex-col overflow-hidden">
+          <div className="erp-card w-[96vw] max-w-[1440px] max-h-[96vh] flex flex-col overflow-hidden">
             <div className="px-5 py-3 border-b flex flex-wrap items-center justify-between gap-2" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}>
               <div className="min-w-0">
-                <div className="text-sm font-bold mono">{printItem.ordem_servico} · {formatM2(printItem.metragem)}</div>
-                <div className="text-xs truncate" style={{ color: 'var(--muted)' }}>{printItem.recurso} · {printItem.habilidade_trabalho}</div>
+                <div className="text-sm font-bold mono">
+                  {printItem.ordem_servico} · Atual: {formatM2(printItem.metragem)} · {formatBRL(printItem.total)}
+                </div>
+                <div className="text-xs truncate" style={{ color: 'var(--muted)' }}>
+                  {printItem.recurso} · {printItem.habilidade_trabalho}
+                </div>
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
-                  href={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${Date.now()}`}
+                  href={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${printTs}`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="erp-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
@@ -652,47 +666,85 @@ export function AuditoriaPavimentoPage() {
                 </button>
               </div>
             </div>
+
             <div className="p-3 sm:p-4 overflow-auto flex-1 flex items-center justify-center" style={{ background: 'var(--bg)' }}>
               <img
-                src={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${Date.now()}`}
+                src={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${printTs}`}
                 alt={`Print OS ${printItem.ordem_servico}`}
-                className="w-full h-auto max-h-[80vh] object-contain rounded border"
+                className="w-full h-auto max-h-[72vh] object-contain rounded border"
                 style={{ borderColor: 'var(--border)' }}
               />
             </div>
-            <div className="px-5 py-3 border-t flex flex-wrap items-center justify-between gap-2" style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}>
-              <a
-                href={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${Date.now()}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-xs inline-flex items-center gap-1.5 hover:underline"
-                style={{ color: 'var(--accent-soft-text)' }}
-              >
-                <ExternalLink className="w-3.5 h-3.5" />
-                <span>Visualizar imagem em tamanho real (nova aba)</span>
-              </a>
-              <div className="flex items-center gap-2">
+
+            {/* Barra de Correção Direta olhando o Print */}
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                salvarRevisao(printItem, 'CORRIGIDO', printMetragem, printObs);
+              }}
+              className="px-5 py-3 border-t flex flex-wrap items-end justify-between gap-3 text-xs"
+              style={{ background: 'var(--surface-alt)', borderColor: 'var(--border)' }}
+            >
+              <div className="flex flex-wrap items-end gap-3 flex-1 min-w-[260px]">
+                <div className="w-36">
+                  <label className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--muted)' }}>
+                    Metragem Corrigida (m²)
+                  </label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    value={printMetragem}
+                    onChange={(e) => setPrintMetragem(e.target.value)}
+                    className="erp-input w-full px-3 py-1.5 mono text-sm font-semibold"
+                  />
+                </div>
+
+                {printItem.valor > 0 && (
+                  <div className="pb-1.5">
+                    <div className="text-[11px]" style={{ color: 'var(--muted)' }}>Novo Total BM</div>
+                    <div className="mono font-bold text-sm" style={{ color: 'var(--text-strong)' }}>
+                      {formatBRL((parseFloat(printMetragem.replace(',', '.')) || 0) * Number(printItem.valor || 0))}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex-1 min-w-[200px]">
+                  <label className="block text-[11px] font-semibold mb-1" style={{ color: 'var(--muted)' }}>
+                    Observação da Revisão (opcional)
+                  </label>
+                  <input
+                    type="text"
+                    value={printObs}
+                    onChange={(e) => setPrintObs(e.target.value)}
+                    placeholder="Ex: Conferido no print, ajustado de 2,25 para 1,25"
+                    className="erp-input w-full px-3 py-1.5"
+                  />
+                </div>
+              </div>
+
+              <div className="flex items-center gap-2 shrink-0">
                 <button
-                  onClick={() => {
-                    const target = printItem;
-                    setPrintItem(null);
-                    setEditItem(target);
-                    setEditMetragem(String(target.metragem));
-                    setEditObs(target.observacao_revisao || '');
-                  }}
-                  className="erp-btn-secondary px-4 py-2 text-xs cursor-pointer"
+                  type="submit"
+                  disabled={savingRev}
+                  className="px-4 py-2 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 border cursor-pointer disabled:opacity-50"
+                  style={{ background: 'var(--warn-bg)', color: 'var(--warn)', borderColor: 'var(--warn-border)' }}
                 >
-                  Corrigir Metragem
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{savingRev ? 'Salvando...' : 'Salvar Correção'}</span>
                 </button>
                 <button
+                  type="button"
                   disabled={savingRev}
                   onClick={() => salvarRevisao(printItem, 'APROVADO')}
-                  className="erp-btn-primary px-4 py-2 text-xs cursor-pointer"
+                  className="erp-btn-primary px-4 py-2 text-xs inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
                 >
-                  Aprovar & Proteger OS
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Aprovar Atual ({formatM2(printItem.metragem)})</span>
                 </button>
               </div>
-            </div>
+            </form>
           </div>
         </div>
       )}
