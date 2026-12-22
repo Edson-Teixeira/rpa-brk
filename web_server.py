@@ -1437,10 +1437,10 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 <div class="flex flex-wrap items-center gap-1.5">
                     <span class="text-xs font-semibold text-slate-400 mr-1"><i class="fa-regular fa-calendar mr-1"></i>Período:</span>
                     <button onclick="aplicarAtalhoPeriodo('hoje')" data-periodo="hoje" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Hoje</button>
-                    <button onclick="aplicarAtalhoPeriodo('ontem')" data-periodo="ontem" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Ontem</button>
+                    <button onclick="aplicarAtalhoPeriodo('ontem')" data-periodo="ontem" class="btn-periodo px-2.5 py-1 rounded-lg bg-blue-600/30 text-blue-200 text-xs font-semibold border border-blue-500/60 transition">Ontem</button>
                     <button onclick="aplicarAtalhoPeriodo('semana')" data-periodo="semana" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Semana Atual</button>
                     <button onclick="aplicarAtalhoPeriodo('7d')" data-periodo="7d" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">7 dias</button>
-                    <button onclick="aplicarAtalhoPeriodo('ciclo_atual')" data-periodo="ciclo_atual" class="btn-periodo px-2.5 py-1 rounded-lg bg-blue-600/30 text-blue-200 text-xs font-semibold border border-blue-500/60 transition">Ciclo Atual (16–15)</button>
+                    <button onclick="aplicarAtalhoPeriodo('ciclo_atual')" data-periodo="ciclo_atual" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Ciclo Atual (16–15)</button>
                     <button onclick="aplicarAtalhoPeriodo('ciclo_anterior')" data-periodo="ciclo_anterior" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Ciclo Anterior</button>
                     <button onclick="aplicarAtalhoPeriodo('30d')" data-periodo="30d" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">30 dias</button>
                     <button onclick="aplicarAtalhoPeriodo('tudo')" data-periodo="tudo" class="btn-periodo px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 text-xs font-medium border border-slate-700 transition">Todo o Histórico</button>
@@ -1461,11 +1461,11 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 </div>
                 <div class="xl:col-span-2">
                     <label class="block text-[11px] text-slate-400 mb-1">Alerta Passeio/Outros ≥ (m²)</label>
-                    <input type="number" step="0.5" min="0" id="f-lim-passeio" value="2.0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
+                    <input type="number" step="0.5" min="0" id="f-lim-passeio" value="0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
                 </div>
                 <div class="xl:col-span-2">
                     <label class="block text-[11px] text-slate-400 mb-1">Alerta Mureta ≥ (m²)</label>
-                    <input type="number" step="0.5" min="0" id="f-lim-mureta" value="1.0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
+                    <input type="number" step="0.5" min="0" id="f-lim-mureta" value="0" onchange="carregarAnomalias()" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white font-mono focus:outline-none focus:border-amber-500">
                 </div>
                 <div class="lg:col-span-2 xl:col-span-3">
                     <label class="block text-[11px] text-slate-400 mb-1">Buscar (OS, Equipe, CDC, Serviço)</label>
@@ -1479,6 +1479,10 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
             </div>
 
             <div class="flex flex-wrap items-center gap-4 pt-0.5 text-xs text-slate-300">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+                    <input type="checkbox" id="f-so-concluidas" checked onchange="carregarAnomalias()" class="rounded border-slate-700 bg-slate-900 text-emerald-500 focus:ring-0">
+                    <span>Só concluídas</span>
+                </label>
                 <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                     <input type="checkbox" id="f-zeradas" checked onchange="carregarAnomalias()" class="rounded border-slate-700 bg-slate-900 text-amber-500 focus:ring-0">
                     <span>Incluir concluídas zeradas (= 0 m²)</span>
@@ -1932,8 +1936,9 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 const df = document.getElementById('f-data-fim').value;
                 const lpRaw = document.getElementById('f-lim-passeio').value;
                 const lmRaw = document.getElementById('f-lim-mureta').value;
-                const lp = lpRaw !== '' ? lpRaw : '2.0';
-                const lm = lmRaw !== '' ? lmRaw : '1.0';
+                const lp = lpRaw !== '' ? lpRaw : '0';
+                const lm = lmRaw !== '' ? lmRaw : '0';
+                const soConcluidas = document.getElementById('f-so-concluidas').checked ? '1' : '0';
                 const zer = document.getElementById('f-zeradas').checked ? '1' : '0';
                 const bai = document.getElementById('f-baixas').checked ? '1' : '0';
                 const rev = document.getElementById('f-revisadas').checked ? '1' : '0';
@@ -1945,6 +1950,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
                 if (!di && !df) params.set('todos', '1');
                 params.set('limite_passeio', lp);
                 params.set('limite_mureta', lm);
+                params.set('apenas_concluidas', soConcluidas);
                 params.set('incluir_zeradas', zer);
                 params.set('incluir_muito_baixas', bai);
                 params.set('incluir_revisadas', rev);
@@ -2803,7 +2809,7 @@ HTML_AUDITORIA_PAVIMENTO = """<!DOCTYPE html>
 
         document.addEventListener('DOMContentLoaded', () => {
             initImportDropzone();
-            aplicarAtalhoPeriodo('ciclo_atual');
+            aplicarAtalhoPeriodo('ontem');
         });
     </script>
 </body>
@@ -3164,12 +3170,13 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     except Exception:
                         return default
 
-                limite_passeio = _to_float("limite_passeio", 2.0)
-                limite_mureta = _to_float("limite_mureta", 1.0)
+                limite_passeio = _to_float("limite_passeio", 0.0)
+                limite_mureta = _to_float("limite_mureta", 0.0)
                 incluir_zeradas = qs.get("incluir_zeradas", ["1"])[0] in ("1", "true", "yes")
                 incluir_muito_baixas = qs.get("incluir_muito_baixas", ["0"])[0] in ("1", "true", "yes")
                 incluir_revisadas = qs.get("incluir_revisadas", ["0"])[0] in ("1", "true", "yes")
                 apenas_com_print = qs.get("apenas_com_print", ["0"])[0] in ("1", "true", "yes")
+                apenas_concluidas = qs.get("apenas_concluidas", ["1"])[0] in ("1", "true", "yes")
                 busca = qs.get("busca", [""])[0]
 
                 dados = DatabaseService.obter_anomalias_pavimento(
@@ -3181,6 +3188,7 @@ class DashboardHTTPHandler(BaseHTTPRequestHandler):
                     incluir_muito_baixas=incluir_muito_baixas,
                     incluir_revisadas=incluir_revisadas,
                     apenas_com_print=apenas_com_print,
+                    apenas_concluidas=apenas_concluidas,
                     busca=busca,
                 )
                 self._send_json(200, dados)

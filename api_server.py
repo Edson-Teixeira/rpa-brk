@@ -614,12 +614,13 @@ def api_pavimento_anomalias(
     todos: str = "0",
     data_inicio: str = "",
     data_fim: str = "",
-    limite_passeio: float = 2.0,
-    limite_mureta: float = 1.0,
+    limite_passeio: float = 0.0,
+    limite_mureta: float = 0.0,
     incluir_zeradas: str = "1",
     incluir_muito_baixas: str = "0",
     incluir_revisadas: str = "0",
     apenas_com_print: str = "0",
+    apenas_concluidas: str = "1",
     busca: str = "",
     user: Dict[str, Any] = Depends(require_contrato("pavimento_comercial")),
 ):
@@ -636,6 +637,7 @@ def api_pavimento_anomalias(
         incluir_muito_baixas=incluir_muito_baixas.lower() in ("1", "true", "yes"),
         incluir_revisadas=incluir_revisadas.lower() in ("1", "true", "yes"),
         apenas_com_print=apenas_com_print.lower() in ("1", "true", "yes"),
+        apenas_concluidas=apenas_concluidas.lower() in ("1", "true", "yes"),
         busca=busca,
     )
     return safe_json(dados)

@@ -830,12 +830,13 @@ class DatabaseService:
         cls,
         data_inicio: Optional[date] = None,
         data_fim: Optional[date] = None,
-        limite_passeio: float = 2.0,
-        limite_mureta: float = 1.0,
+        limite_passeio: float = 0.0,
+        limite_mureta: float = 0.0,
         incluir_zeradas: bool = True,
         incluir_muito_baixas: bool = False,
         incluir_revisadas: bool = False,
         apenas_com_print: bool = False,
+        apenas_concluidas: bool = True,
         busca: str = "",
         limite_linhas: Optional[int] = None,
     ) -> Dict[str, Any]:
@@ -863,10 +864,15 @@ class DatabaseService:
             where_date.append("p.data <= %s")
             date_params.append(data_fim)
         date_clause = " AND ".join(where_date) if where_date else "1=1"
+        status_concluido_sql = (
+            "LOWER(TRIM(COALESCE(p.status_atividade, ''))) IN ('concluído', 'concluido', 'complete')"
+        )
         escopo_auditoria = (
             "UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%VISTORIA%%' "
             "AND UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%RETRABALHO%%'"
         )
+        if apenas_concluidas:
+            escopo_auditoria += f" AND {status_concluido_sql}"
         where_escopo = f"{date_clause} AND {escopo_auditoria}"
 
         with get_db_connection() as conn:
@@ -937,14 +943,14 @@ class DatabaseService:
 
                 # 2. Busca registros fora do padrão
                 condicoes_anomalia = [
-                    "(UPPER(COALESCE(p.habilidade_trabalho, '')) LIKE '%%MURETA%%' AND p.metragem >= %s)",
-                    "(UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%MURETA%%' AND p.metragem >= %s)",
+                    "(UPPER(COALESCE(p.habilidade_trabalho, '')) LIKE '%%MURETA%%' AND COALESCE(p.metragem, 0) >= %s)",
+                    "(UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%MURETA%%' AND COALESCE(p.metragem, 0) >= %s)",
                 ]
                 anom_params: List[Any] = [limite_mureta, limite_passeio]
 
                 if incluir_zeradas:
                     condicoes_anomalia.append(
-                        "(LOWER(COALESCE(p.status_atividade, '')) IN ('concluído', 'concluido') AND COALESCE(p.metragem, 0) = 0)"
+                        f"({status_concluido_sql} AND COALESCE(p.metragem, 0) = 0)"
                     )
                 if incluir_muito_baixas:
                     condicoes_anomalia.append(
@@ -954,8 +960,12 @@ class DatabaseService:
                 filtros_extra = [
                     "UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%VISTORIA%%'",
                     "UPPER(COALESCE(p.habilidade_trabalho, '')) NOT LIKE '%%RETRABALHO%%'",
-                    f"({' OR '.join(condicoes_anomalia)})",
                 ]
+                if apenas_concluidas:
+                    filtros_extra.append(status_concluido_sql)
+                if not incluir_zeradas:
+                    filtros_extra.append(f"NOT ({status_concluido_sql} AND COALESCE(p.metragem, 0) = 0)")
+                filtros_extra.append(f"({' OR '.join(condicoes_anomalia)})")
                 query_params: List[Any] = list(date_params) + anom_params
 
                 if not incluir_revisadas:
@@ -1065,16 +1075,16 @@ class DatabaseService:
                 motivo = f"Metragem crítica (>= {lim_critico:g} m²) — provável erro de digitação/cm"
                 if st_rev == "PENDENTE":
                     criticos += 1
+            elif st_lower in ("concluído", "concluido", "complete") and metr == 0:
+                nivel = "ZERADA"
+                motivo = "OS concluída com metragem zerada (0 m²)"
+                if st_rev == "PENDENTE":
+                    zeradas += 1
             elif metr >= lim_alto:
                 nivel = "ALTO"
                 motivo = f"Acima do padrão de {tipo.title()} (>= {lim_alto:g} m²)"
                 if st_rev == "PENDENTE":
                     altos += 1
-            elif st_lower in ("concluído", "concluido") and metr == 0:
-                nivel = "ZERADA"
-                motivo = "OS concluída com metragem zerada (0 m²)"
-                if st_rev == "PENDENTE":
-                    zeradas += 1
             elif tipo != "MURETA" and Decimal("0") < metr < Decimal("0.05"):
                 nivel = "MUITO_BAIXA"
                 motivo = "Metragem muito baixa (< 0,05 m²) — verificar vírgula"
@@ -1104,6 +1114,7 @@ class DatabaseService:
                 "incluir_muito_baixas": incluir_muito_baixas,
                 "incluir_revisadas": incluir_revisadas,
                 "apenas_com_print": apenas_com_print,
+                "apenas_concluidas": apenas_concluidas,
                 "busca": busca,
             },
             "resumo": {

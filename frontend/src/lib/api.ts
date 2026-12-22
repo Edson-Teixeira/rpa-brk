@@ -194,7 +194,9 @@ export interface PavimentoRegistro {
 }
 
 export interface PavimentoAnomaliasResponse {
-  filtros: Record<string, unknown>;
+  filtros: Record<string, unknown> & {
+    apenas_concluidas?: boolean;
+  };
   resumo: {
     total_alertas_pendentes: number;
     total_com_print: number;

@@ -36,14 +36,15 @@ const PRESETS: Array<{ id: PeriodoPreset; label: string }> = [
 ];
 
 export function AuditoriaPavimentoPage() {
-  const cicloInit = calcularPeriodoPreset('ciclo_atual');
+  const periodoInit = calcularPeriodoPreset('ontem');
 
-  const [preset, setPreset] = useState<PeriodoPreset>('ciclo_atual');
-  const [dataInicio, setDataInicio] = useState(cicloInit.inicio);
-  const [dataFim, setDataFim] = useState(cicloInit.fim);
-  const [limPasseio, setLimPasseio] = useState('2.0');
-  const [limMureta, setLimMureta] = useState('1.0');
+  const [preset, setPreset] = useState<PeriodoPreset>('ontem');
+  const [dataInicio, setDataInicio] = useState(periodoInit.inicio);
+  const [dataFim, setDataFim] = useState(periodoInit.fim);
+  const [limPasseio, setLimPasseio] = useState('0');
+  const [limMureta, setLimMureta] = useState('0');
   const [busca, setBusca] = useState('');
+  const [soConcluidas, setSoConcluidas] = useState(true);
   const [incZeradas, setIncZeradas] = useState(true);
   const [incBaixas, setIncBaixas] = useState(false);
   const [incRevisadas, setIncRevisadas] = useState(false);
@@ -81,8 +82,9 @@ export function AuditoriaPavimentoPage() {
       if (preset === 'todos') p.set('todos', '1');
       if (dataInicio) p.set('data_inicio', dataInicio);
       if (dataFim) p.set('data_fim', dataFim);
-      p.set('limite_passeio', limPasseio || '2.0');
-      p.set('limite_mureta', limMureta || '1.0');
+      p.set('limite_passeio', limPasseio !== '' ? limPasseio : '0');
+      p.set('limite_mureta', limMureta !== '' ? limMureta : '0');
+      p.set('apenas_concluidas', soConcluidas ? '1' : '0');
       p.set('incluir_zeradas', incZeradas ? '1' : '0');
       p.set('incluir_muito_baixas', incBaixas ? '1' : '0');
       p.set('incluir_revisadas', incRevisadas ? '1' : '0');
@@ -96,12 +98,12 @@ export function AuditoriaPavimentoPage() {
     } finally {
       setLoading(false);
     }
-  }, [preset, dataInicio, dataFim, limPasseio, limMureta, incZeradas, incBaixas, incRevisadas, apenasPrint, busca]);
+  }, [preset, dataInicio, dataFim, limPasseio, limMureta, soConcluidas, incZeradas, incBaixas, incRevisadas, apenasPrint, busca]);
 
   useEffect(() => {
     setPagina(1);
     carregar();
-  }, [dataInicio, dataFim, limPasseio, limMureta, incZeradas, incBaixas, incRevisadas, apenasPrint]);
+  }, [dataInicio, dataFim, limPasseio, limMureta, soConcluidas, incZeradas, incBaixas, incRevisadas, apenasPrint]);
 
   const aplicarPreset = (p: PeriodoPreset) => {
     setPreset(p);
@@ -388,6 +390,10 @@ export function AuditoriaPavimentoPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-4 text-xs pt-1">
+          <label className="inline-flex items-center gap-1.5 cursor-pointer">
+            <input type="checkbox" checked={soConcluidas} onChange={(e) => setSoConcluidas(e.target.checked)} />
+            <span>Só concluídas</span>
+          </label>
           <label className="inline-flex items-center gap-1.5 cursor-pointer">
             <input type="checkbox" checked={incZeradas} onChange={(e) => setIncZeradas(e.target.checked)} />
             <span>Incluir concluídas zeradas (= 0 m²)</span>
