@@ -44,6 +44,20 @@ DB_USER = os.getenv("DB_USER", "admin")
 DB_PASSWORD = os.getenv("DB_PASSWORD", "secretpassword")
 DB_NAME = os.getenv("DB_NAME", "cifra")
 
+# Sincronização com Banco PostgreSQL na Nuvem (via Túnel SSH)
+CLOUD_SYNC_ENABLED = os.getenv("CLOUD_SYNC_ENABLED", "false").strip().lower() in ("true", "1", "yes")
+CLOUD_SSH_HOST = os.getenv("CLOUD_SSH_HOST", "").strip()
+CLOUD_SSH_PORT = int(os.getenv("CLOUD_SSH_PORT", "22"))
+CLOUD_SSH_USER = os.getenv("CLOUD_SSH_USER", "").strip()
+CLOUD_SSH_PASSWORD = os.getenv("CLOUD_SSH_PASSWORD", "")
+CLOUD_SSH_KEY_PATH = os.getenv("CLOUD_SSH_KEY_PATH", "").strip()
+CLOUD_DB_HOST = os.getenv("CLOUD_DB_HOST", "127.0.0.1").strip()
+CLOUD_DB_PORT = int(os.getenv("CLOUD_DB_PORT", "5432"))
+CLOUD_DB_NAME = os.getenv("CLOUD_DB_NAME", "").strip()
+CLOUD_DB_USER = os.getenv("CLOUD_DB_USER", "").strip()
+CLOUD_DB_PASSWORD = os.getenv("CLOUD_DB_PASSWORD", "")
+CLOUD_DB_SCHEMA = os.getenv("CLOUD_DB_SCHEMA", "brk").strip() or "brk"
+
 # Garante que as pastas existam
 DOWNLOAD_DIR.mkdir(parents=True, exist_ok=True)
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)

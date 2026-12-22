@@ -27,7 +27,8 @@ from src.contrato_bases import (
     importar_base_contrato,
     listar_importacoes_contrato,
 )
-from src.config import get_agora_brt
+from src.config import CLOUD_SYNC_ENABLED, get_agora_brt
+from src.cloud_sync import CloudSyncService
 from src.database import DataParser, DatabaseService
 from src.pavimento_importer import (
     gerar_modelo_pavimento_csv,
@@ -48,10 +49,15 @@ BASE_DIR = Path(__file__).resolve().parent
 
 
 def _resolve_frontend_dist() -> Path:
+    env_dist = os.getenv("FRONTEND_DIST_DIR", "").strip()
+    if env_dist:
+        env_path = Path(env_dist)
+        if (env_path / "index.html").is_file():
+            return env_path
     local_dist = BASE_DIR / "frontend" / "dist"
     if (local_dist / "index.html").is_file():
         return local_dist
-    fallback = Path(os.getenv("FRONTEND_DIST_DIR", "/opt/frontend_dist"))
+    fallback = Path("/opt/frontend_dist")
     if (fallback / "index.html").is_file():
         return fallback
     return local_dist
@@ -385,6 +391,8 @@ def api_status(user: Dict[str, Any] = Depends(require_admin)):
         "totais": resumo.get("totais", {}),
         "banco_atual": resumo.get("banco_atual", {}),
         "anomalias_pavimento_recentes": resumo.get("anomalias_pavimento_recentes", 0),
+        "cloud_sync_enabled": CLOUD_SYNC_ENABLED,
+        "cloud_sync_configured": CloudSyncService.is_configured(),
         "historico": historico,
     })
 
@@ -398,6 +406,17 @@ def api_logs(linhas: int = Query(150, ge=20, le=1000), user: Dict[str, Any] = De
 def api_executar(payload: ExecutarPayload, user: Dict[str, Any] = Depends(require_admin)):
     sucesso, msg = executar_rpa_background(data_alvo=payload.data, modulo=payload.modulo)
     return safe_json({"sucesso": sucesso, "mensagem": msg}, status_code=200 if sucesso else 400)
+
+
+@app.post("/api/sync-nuvem")
+def api_sync_nuvem(user: Dict[str, Any] = Depends(require_admin)):
+    if not CloudSyncService.is_configured():
+        return safe_json(
+            {"sucesso": False, "mensagem": "Sincronização com a nuvem não está configurada no arquivo .env."},
+            status_code=400,
+        )
+    sucesso, msg = executar_rpa_background(data_alvo="hoje", modulo="sync", origem="manual")
+    return safe_json({"sucesso": sucesso, "mensagem": msg}, status_code=200 if sucesso else 409)
 
 
 # ---------------------------------------------------------------------------

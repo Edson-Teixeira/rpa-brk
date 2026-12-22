@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   CheckCircle2,
   Clock,
+  CloudUpload,
   Database,
   Play,
   Terminal,
@@ -25,6 +26,8 @@ export function DashboardPage() {
   const [execModulo, setExecModulo] = useState('all');
   const [execBusy, setExecBusy] = useState(false);
   const [execMsg, setExecMsg] = useState('');
+  const [syncBusy, setSyncBusy] = useState(false);
+  const [syncFeedback, setSyncFeedback] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const carregar = useCallback(async () => {
     setLoading(true);
@@ -48,6 +51,24 @@ export function DashboardPage() {
     const id = setInterval(carregar, 15000);
     return () => clearInterval(id);
   }, [carregar]);
+
+  const handleSyncNuvem = async () => {
+    setSyncBusy(true);
+    setSyncFeedback(null);
+    try {
+      const res = await apiFetch<{ sucesso: boolean; mensagem: string }>('/api/sync-nuvem', {
+        method: 'POST',
+      });
+      setSyncFeedback({ ok: res.sucesso, msg: res.mensagem });
+      setTimeout(() => {
+        carregar();
+      }, 600);
+    } catch (err) {
+      setSyncFeedback({ ok: false, msg: (err as Error).message });
+    } finally {
+      setSyncBusy(false);
+    }
+  };
 
   const handleExecutar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -82,15 +103,42 @@ export function DashboardPage() {
       onRefresh={carregar}
       refreshing={loading}
       actions={
-        <button
-          onClick={() => setExecModalOpen(true)}
-          disabled={status?.is_running}
-          className="px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-          style={{ background: 'var(--accent-2)', color: '#FFFFFF' }}
-        >
-          <Play className="w-3.5 h-3.5" />
-          <span>{status?.is_running ? 'Em Execução...' : 'Executar RPA'}</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={handleSyncNuvem}
+            disabled={status?.is_running || syncBusy || status?.cloud_sync_configured === false}
+            title={
+              status?.cloud_sync_configured === false
+                ? 'Configure as variáveis CLOUD_* no .env para habilitar o sync'
+                : 'Espelhar as 4 bases no PostgreSQL da nuvem via túnel SSH'
+            }
+            className="px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            style={{
+              background: 'rgba(255,255,255,0.16)',
+              color: '#FFFFFF',
+              border: '1px solid rgba(255,255,255,0.28)',
+            }}
+          >
+            <CloudUpload className="w-3.5 h-3.5" />
+            <span>
+              {status?.is_running && status?.job_info?.modulo === 'sync'
+                ? 'Sincronizando...'
+                : syncBusy
+                ? 'Iniciando...'
+                : 'Sincronizar Nuvem'}
+            </span>
+          </button>
+          <button
+            onClick={() => setExecModalOpen(true)}
+            disabled={status?.is_running}
+            className="px-3 py-1.5 rounded-md text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+            style={{ background: 'var(--accent-2)', color: '#FFFFFF' }}
+          >
+            <Play className="w-3.5 h-3.5" />
+            <span>{status?.is_running && status?.job_info?.modulo !== 'sync' ? 'Em Execução...' : 'Executar RPA'}</span>
+          </button>
+        </div>
       }
     >
       {error && (
@@ -99,6 +147,22 @@ export function DashboardPage() {
           style={{ background: 'var(--err-bg)', color: 'var(--err)', borderColor: 'var(--err-border)' }}
         >
           {error}
+        </div>
+      )}
+
+      {syncFeedback && (
+        <div
+          className="px-4 py-2.5 rounded-lg text-xs font-medium border flex items-center justify-between gap-2"
+          style={
+            syncFeedback.ok
+              ? { background: 'var(--ok-bg)', color: 'var(--ok)', borderColor: 'var(--ok-border)' }
+              : { background: 'var(--err-bg)', color: 'var(--err)', borderColor: 'var(--err-border)' }
+          }
+        >
+          <span>{syncFeedback.msg}</span>
+          <button type="button" onClick={() => setSyncFeedback(null)} className="cursor-pointer opacity-80 hover:opacity-100">
+            <X className="w-3.5 h-3.5" />
+          </button>
         </div>
       )}
 
@@ -371,6 +435,7 @@ export function DashboardPage() {
                   <option value="fiscalizacao">Fiscalização</option>
                   <option value="hidrometria">Hidrometria</option>
                   <option value="pavimento_comercial">Pavimento Comercial</option>
+                  <option value="sync">Apenas Sincronizar Nuvem (4 bases)</option>
                 </select>
               </div>
               <div className="flex justify-end gap-2 pt-2">

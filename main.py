@@ -6,12 +6,8 @@ import argparse
 import logging
 from datetime import datetime, timedelta, date
 
-from src.config import FUSO_BRT, get_agora_brt, brt_converter
-from src.browser import get_driver
-from src.auth import AuthService
-from src.modules.fiscalizacao import FiscalizacaoModule
-from src.modules.hidrometria import HidrometriaModule
-from src.modules.pavimento_comercial import PavimentoComercialModule
+from src.config import CLOUD_SYNC_ENABLED, FUSO_BRT, get_agora_brt, brt_converter
+from src.cloud_sync import CloudSyncService
 from src.database import DatabaseService, DataParser
 
 logging.Formatter.converter = staticmethod(brt_converter)
@@ -48,6 +44,30 @@ def run(data_str: str = None, modulo: str = "all", origem: str = "agendado") -> 
     logger.info("=" * 60)
     logger.info(f"INICIANDO PIPELINE BRK | Data Alvo: {data_alvo_date} | Módulo: {modulo} | Origem: {origem}")
     logger.info("=" * 60)
+
+    if modulo == "sync":
+        res_sync = CloudSyncService.sincronizar_tudo()
+        tabs = res_sync.get("tabelas", {})
+        DatabaseService.registrar_execucao(
+            data_alvo=hoje.date(),
+            modulo="sync",
+            status="SUCESSO" if res_sync.get("sucesso") else "FALHA",
+            fiscalizacao_linhas=int(tabs.get("brk_fiscalizacao", {}).get("linhas_destino", 0)),
+            hidrometria_linhas=int(tabs.get("brk_hidrometro", {}).get("linhas_destino", 0)),
+            pavimento_comercial_linhas=int(tabs.get("brk_pav_comer", {}).get("linhas_destino", 0)),
+            correcoes_linhas=0,
+            detalhes_correcoes=[],
+            duracao_segundos=time.time() - tempo_inicio,
+            origem=origem,
+            mensagem=res_sync.get("mensagem", ""),
+        )
+        return bool(res_sync.get("sucesso"))
+
+    from src.browser import get_driver
+    from src.auth import AuthService
+    from src.modules.fiscalizacao import FiscalizacaoModule
+    from src.modules.hidrometria import HidrometriaModule
+    from src.modules.pavimento_comercial import PavimentoComercialModule
 
     driver = None
     auth = None
@@ -168,6 +188,35 @@ def run(data_str: str = None, modulo: str = "all", origem: str = "agendado") -> 
             logger.info(f"[{k.upper()}]: {v}")
         logger.info("=" * 60)
 
+        # Libera sessão BRK e fecha navegador antes de sincronizar com a nuvem
+        if auth:
+            try:
+                auth.logout()
+            except Exception:
+                pass
+            auth = None
+        if driver:
+            try:
+                driver.quit()
+                logger.info("Navegador finalizado com sucesso.")
+            except Exception:
+                pass
+            driver = None
+
+        # Etapa final: Sincronização com PostgreSQL na nuvem (via túnel SSH)
+        if CLOUD_SYNC_ENABLED and CloudSyncService.is_configured() and status_final in ("SUCESSO", "PARCIAL"):
+            logger.info("\n--- [ETAPA FINAL] SINCRONIZANDO BASES COM A NUVEM ---")
+            try:
+                res_sync = CloudSyncService.sincronizar_tudo()
+                if res_sync.get("sucesso"):
+                    mensagem_final += f" | Sync Nuvem: OK ({res_sync.get('total_linhas', 0)} linhas em {res_sync.get('duracao_segundos', 0)}s)"
+                else:
+                    logger.warning(f"Falha no Sync Nuvem (coleta local preservada): {res_sync.get('mensagem')}")
+                    mensagem_final += f" | Sync Nuvem: FALHA ({res_sync.get('mensagem')})"
+            except Exception as sync_err:
+                logger.error(f"Erro inesperado no Sync Nuvem (coleta local preservada): {sync_err}", exc_info=True)
+                mensagem_final += f" | Sync Nuvem: FALHA ({sync_err})"
+
         # Auditoria e histórico no banco de dados
         duracao = time.time() - tempo_inicio
         linhas_fisc = resultados.get("fiscalizacao", {}).get("total_banco", 0)
@@ -241,7 +290,7 @@ def run(data_str: str = None, modulo: str = "all", origem: str = "agendado") -> 
 def main():
     parser = argparse.ArgumentParser(description="Automação BRK - Fiscalização, Hidrometria e Pavimento Comercial")
     parser.add_argument("--data", "-d", help="Dia ou data alvo (ex: hoje, ontem, 19, 19/11, 2026-11-19). Padrão: D-1", default=None)
-    parser.add_argument("--modulo", "-m", choices=["all", "fiscalizacao", "hidrometria", "pavimento_comercial"], default="all", help="Módulo a executar")
+    parser.add_argument("--modulo", "-m", choices=["all", "fiscalizacao", "hidrometria", "pavimento_comercial", "sync"], default="all", help="Módulo a executar")
     parser.add_argument("--origem", "-o", default="agendado", help="Origem/tipo da execução (ex: parcial, definitiva, manual)")
     args = parser.parse_args()
 

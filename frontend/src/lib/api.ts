@@ -44,6 +44,8 @@ export interface DashboardStatus {
     pavimento_comercial: number;
   };
   anomalias_pavimento_recentes: number;
+  cloud_sync_enabled?: boolean;
+  cloud_sync_configured?: boolean;
   historico: HistoricoExecucao[];
 }
 
