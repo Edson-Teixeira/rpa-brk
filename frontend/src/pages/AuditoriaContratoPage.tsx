@@ -22,6 +22,7 @@ import {
   formatM2,
   formatPct,
   PeriodoPreset,
+  withAuthToken,
 } from '../lib/api';
 
 interface AuditoriaContratoPageProps {
@@ -133,7 +134,7 @@ export function AuditoriaContratoPage({ slug, titulo }: AuditoriaContratoPagePro
       os: 'os',
     };
     const qs = buildQuery(1, { tipo: tipoMap[aba] });
-    window.open(`/api/auditoria/${slug}/csv?${qs}`, '_blank');
+    window.open(withAuthToken(`/api/auditoria/${slug}/csv?${qs}`), '_blank');
   };
 
   const exportarAbaXlsx = () => {
@@ -144,7 +145,7 @@ export function AuditoriaContratoPage({ slug, titulo }: AuditoriaContratoPagePro
       os: 'os',
     };
     const qs = buildQuery(1, { tipo: tipoMap[aba] });
-    window.open(`/api/auditoria/${slug}/xlsx?${qs}`, '_blank');
+    window.open(withAuthToken(`/api/auditoria/${slug}/xlsx?${qs}`), '_blank');
   };
 
   const labelAbaAtiva: Record<Aba, string> = {

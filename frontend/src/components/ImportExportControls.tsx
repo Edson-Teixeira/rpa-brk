@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronDown, Download, FileSpreadsheet, History, Upload, X } from 'lucide-react';
-import { apiFetch } from '../lib/api';
+import { apiFetch, withAuthToken } from '../lib/api';
 
 interface ImportLogItem {
   id: number;
@@ -52,7 +52,7 @@ export function BaseActions({
     Object.entries(exportParams).forEach(([k, v]) => {
       if (v) qs.set(k, v);
     });
-    window.open(`/api/bases/${slug}/exportar?${qs.toString()}`, '_blank');
+    window.open(withAuthToken(`/api/bases/${slug}/exportar?${qs.toString()}`), '_blank');
     setExportMenuOpen(false);
   };
 
@@ -258,14 +258,14 @@ function ImportBaseModal({
             </div>
             <div className="flex items-center gap-2">
               <a
-                href={`/api/bases/${slug}/modelo?formato=xlsx`}
+                href={withAuthToken(`/api/bases/${slug}/modelo?formato=xlsx`)}
                 className="erp-btn-secondary px-3 py-1.5 inline-flex items-center gap-1.5"
               >
                 <FileSpreadsheet className="w-3.5 h-3.5" style={{ color: 'var(--ok)' }} />
                 <span>Modelo XLSX</span>
               </a>
               <a
-                href={`/api/bases/${slug}/modelo?formato=csv`}
+                href={withAuthToken(`/api/bases/${slug}/modelo?formato=csv`)}
                 className="erp-btn-secondary px-3 py-1.5 inline-flex items-center gap-1.5"
               >
                 <Download className="w-3.5 h-3.5" />

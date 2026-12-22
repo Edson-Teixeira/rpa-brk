@@ -146,8 +146,15 @@ def parse_session_token(token: str) -> Optional[Dict[str, Any]]:
 
 
 def extract_session_token_from_headers(headers) -> Optional[str]:
-    """Extrai o cookie de sessão a partir dos headers HTTP."""
-    cookie_header = headers.get("Cookie") if headers else None
+    """Extrai o token de sessão a partir do header Authorization (Bearer) ou Cookie."""
+    if not headers:
+        return None
+    auth_header = headers.get("Authorization") or headers.get("authorization")
+    if auth_header and auth_header.lower().startswith("bearer "):
+        bearer_token = auth_header[7:].strip()
+        if bearer_token:
+            return bearer_token
+    cookie_header = headers.get("Cookie") or headers.get("cookie")
     if not cookie_header:
         return None
     cookie = SimpleCookie()
@@ -336,9 +343,9 @@ class WebAuthService:
         }, None
 
     @classmethod
-    def obter_usuario_sessao(cls, headers) -> Optional[Dict[str, Any]]:
-        """Lê cookie da requisição, valida assinatura e consulta estado atualizado no banco."""
-        token = extract_session_token_from_headers(headers)
+    def obter_usuario_sessao(cls, headers, fallback_token: Optional[str] = None) -> Optional[Dict[str, Any]]:
+        """Lê token da requisição (Bearer/Cookie ou fallback), valida assinatura e consulta estado atualizado no banco."""
+        token = extract_session_token_from_headers(headers) or ((fallback_token or "").strip() or None)
         if not token:
             return None
         payload = parse_session_token(token)

@@ -257,8 +257,27 @@ def health():
 # Auth Dependencies
 # ---------------------------------------------------------------------------
 
+def _is_https_request(request: Request) -> bool:
+    forwarded_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    return request.url.scheme == "https" or forwarded_proto == "https"
+
+
+def _allows_query_token(request: Request) -> bool:
+    if request.method != "GET":
+        return False
+    path = request.url.path
+    if path in ("/api/pavimento/print", "/api/pavimento/importar/modelo"):
+        return True
+    if path.startswith("/api/bases/") and path.endswith(("/modelo", "/exportar")):
+        return True
+    if path.startswith("/api/auditoria/") and path.endswith(("/csv", "/xlsx")):
+        return True
+    return False
+
+
 def get_current_user(request: Request) -> Dict[str, Any]:
-    user = WebAuthService.obter_usuario_sessao(request.headers)
+    fallback_token = request.query_params.get("token") if _allows_query_token(request) else None
+    user = WebAuthService.obter_usuario_sessao(request.headers, fallback_token=fallback_token)
     if not user:
         raise HTTPException(status_code=401, detail="Sessão expirada ou não autenticada.")
     return user
@@ -333,7 +352,7 @@ class RevisaoPavimentoPayload(BaseModel):
 # ---------------------------------------------------------------------------
 
 @app.post("/api/login")
-def api_login(payload: LoginPayload):
+def api_login(payload: LoginPayload, request: Request):
     user, erro = WebAuthService.autenticar(payload.username, payload.password)
     if erro or not user:
         return JSONResponse(status_code=401, content={"sucesso": False, "erro": erro or "Credenciais inválidas."})
@@ -348,25 +367,34 @@ def api_login(payload: LoginPayload):
         content={
             "sucesso": True,
             "redirect": dest,
+            "token": token,
             "usuario": user,
             "contratos_config": CONTRATOS_CONFIG,
         },
     )
+    is_https = _is_https_request(request)
     resp.set_cookie(
         key=SESSION_COOKIE_NAME,
         value=token,
         max_age=SESSION_TTL_SECONDS,
         httponly=True,
-        samesite="lax",
+        samesite="none" if is_https else "lax",
+        secure=is_https,
         path="/",
     )
     return resp
 
 
 @app.post("/api/logout")
-def api_logout():
+def api_logout(request: Request):
     resp = JSONResponse(status_code=200, content={"sucesso": True})
-    resp.delete_cookie(key=SESSION_COOKIE_NAME, path="/")
+    is_https = _is_https_request(request)
+    resp.delete_cookie(
+        key=SESSION_COOKIE_NAME,
+        path="/",
+        samesite="none" if is_https else "lax",
+        secure=is_https,
+    )
     return resp
 
 

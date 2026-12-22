@@ -22,6 +22,7 @@ import {
   PavimentoAnomaliasResponse,
   PavimentoRegistro,
   PeriodoPreset,
+  withAuthToken,
 } from '../lib/api';
 
 const PRESETS: Array<{ id: PeriodoPreset; label: string }> = [
@@ -658,7 +659,7 @@ export function AuditoriaPavimentoPage() {
               </div>
               <div className="flex items-center gap-2 shrink-0">
                 <a
-                  href={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${printTs}`}
+                  href={withAuthToken(`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${printTs}`)}
                   target="_blank"
                   rel="noopener noreferrer"
                   className="erp-btn-secondary px-3 py-1.5 text-xs inline-flex items-center gap-1.5"
@@ -675,7 +676,7 @@ export function AuditoriaPavimentoPage() {
 
             <div className="p-3 sm:p-4 overflow-auto flex-1 flex items-center justify-center" style={{ background: 'var(--bg)' }}>
               <img
-                src={`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${printTs}`}
+                src={withAuthToken(`/api/pavimento/print?os=${encodeURIComponent(printItem.ordem_servico)}&t=${printTs}`)}
                 alt={`Print OS ${printItem.ordem_servico}`}
                 className="w-full h-auto max-h-[72vh] object-contain rounded border"
                 style={{ borderColor: 'var(--border)' }}

@@ -223,17 +223,60 @@ export interface PavimentoAnomaliasResponse {
   registros: PavimentoRegistro[];
 }
 
+const AUTH_TOKEN_KEY = 'sga_auth_token';
+let memoryAuthToken: string | null = null;
+
+export function getAuthToken(): string | null {
+  try {
+    const stored = sessionStorage.getItem(AUTH_TOKEN_KEY);
+    if (stored) {
+      memoryAuthToken = stored;
+      return stored;
+    }
+  } catch {
+    // Fallback em memória caso o navegador bloqueie sessionStorage no iframe
+  }
+  return memoryAuthToken;
+}
+
+export function setAuthToken(token: string | null): void {
+  memoryAuthToken = token;
+  try {
+    if (token) {
+      sessionStorage.setItem(AUTH_TOKEN_KEY, token);
+    } else {
+      sessionStorage.removeItem(AUTH_TOKEN_KEY);
+    }
+  } catch {
+    // Fallback em memória caso o navegador bloqueie sessionStorage no iframe
+  }
+}
+
+export function clearAuthToken(): void {
+  setAuthToken(null);
+}
+
+export function withAuthToken(url: string): string {
+  const token = getAuthToken();
+  if (!token) return url;
+  const sep = url.includes('?') ? '&' : '?';
+  return `${url}${sep}token=${encodeURIComponent(token)}`;
+}
+
 export async function apiFetch<T>(url: string, options?: RequestInit): Promise<T> {
+  const token = getAuthToken();
   const res = await fetch(url, {
     credentials: 'include',
     ...options,
     headers: {
       ...(options?.body instanceof FormData ? {} : { 'Content-Type': 'application/json' }),
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...(options?.headers || {}),
     },
   });
 
   if (res.status === 401 && !url.includes('/api/login') && !url.includes('/api/me')) {
+    clearAuthToken();
     window.location.href = '/login';
     throw new Error('Sessão expirada');
   }

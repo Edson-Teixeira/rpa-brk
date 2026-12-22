@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { apiFetch, ContratoConfig, Usuario } from './api';
+import { apiFetch, clearAuthToken, ContratoConfig, setAuthToken, Usuario } from './api';
 
 interface AuthContextValue {
   user: Usuario | null;
@@ -32,6 +32,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setUser(data.usuario);
       setContratosConfig(data.contratos_config || []);
     } catch {
+      clearAuthToken();
       setUser(null);
     } finally {
       setLoading(false);
@@ -46,12 +47,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const data = await apiFetch<{
       sucesso: boolean;
       redirect: string;
+      token?: string;
       usuario: Usuario;
       contratos_config: ContratoConfig[];
     }>('/api/login', {
       method: 'POST',
       body: JSON.stringify({ username, password }),
     });
+    if (data.token) {
+      setAuthToken(data.token);
+    }
     setUser(data.usuario);
     setContratosConfig(data.contratos_config || []);
     return { redirect: data.redirect || '/' };
@@ -61,6 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     try {
       await apiFetch('/api/logout', { method: 'POST' });
     } finally {
+      clearAuthToken();
       setUser(null);
     }
   };
