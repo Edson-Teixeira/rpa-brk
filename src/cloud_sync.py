@@ -1,7 +1,7 @@
 import logging
 import os
 import re
-import select
+import socket
 import socketserver
 import tempfile
 import threading
@@ -115,6 +115,8 @@ class _SSHTunnel:
                         "direct-tcpip",
                         (remote_host, remote_port),
                         self.request.getpeername(),
+                        window_size=4 * 1024 * 1024,
+                        max_packet_size=32768,
                     )
                 except Exception as exc:
                     logger.warning(f"Falha ao abrir canal SSH para {remote_host}:{remote_port}: {exc}")
@@ -123,42 +125,65 @@ class _SSHTunnel:
                 if chan is None:
                     return
 
+                sock = self.request
+                stop_event = threading.Event()
+                last_activity = [time.monotonic()]
+                max_idle = 180.0
+
                 try:
-                    self.request.settimeout(60)
-                    chan.settimeout(60)
-                    last_activity = time.monotonic()
-                    max_idle = 180.0
-                    while True:
-                        rlist, _, _ = select.select([self.request, chan], [], [], 5)
-                        if not rlist:
-                            if (
-                                not transport.is_active()
-                                or chan.closed
-                                or (time.monotonic() - last_activity) > max_idle
-                            ):
-                                break
-                            continue
-                        if self.request in rlist:
-                            data = self.request.recv(32768)
-                            if not data:
-                                break
-                            chan.sendall(data)
-                            last_activity = time.monotonic()
-                        if chan in rlist:
-                            data = chan.recv(32768)
-                            if not data:
-                                break
-                            self.request.sendall(data)
-                            last_activity = time.monotonic()
+                    sock.settimeout(10.0)
+                    chan.settimeout(10.0)
+
+                    def _pump(src, dst, shutdown_dst_write):
+                        try:
+                            while not stop_event.is_set():
+                                try:
+                                    data = src.recv(16384)
+                                except socket.timeout:
+                                    if (
+                                        stop_event.is_set()
+                                        or not transport.is_active()
+                                        or chan.closed
+                                        or (time.monotonic() - last_activity[0]) > max_idle
+                                    ):
+                                        stop_event.set()
+                                        break
+                                    continue
+                                if not data:
+                                    try:
+                                        shutdown_dst_write()
+                                    except Exception:
+                                        pass
+                                    break
+                                dst.sendall(data)
+                                last_activity[0] = time.monotonic()
+                        except Exception:
+                            stop_event.set()
+
+                    t_up = threading.Thread(
+                        target=_pump,
+                        args=(sock, chan, chan.shutdown_write),
+                        daemon=True,
+                    )
+                    t_down = threading.Thread(
+                        target=_pump,
+                        args=(chan, sock, lambda: sock.shutdown(socket.SHUT_WR)),
+                        daemon=True,
+                    )
+                    t_up.start()
+                    t_down.start()
+                    t_up.join()
+                    t_down.join()
                 except Exception:
-                    pass
+                    stop_event.set()
                 finally:
+                    stop_event.set()
                     try:
                         chan.close()
                     except Exception:
                         pass
                     try:
-                        self.request.close()
+                        sock.close()
                     except Exception:
                         pass
 
@@ -289,7 +314,7 @@ class CloudSyncService:
                     keepalives_idle=15,
                     keepalives_interval=5,
                     keepalives_count=3,
-                    options="-c client_encoding=UTF8 -c lock_timeout=30000 -c statement_timeout=180000",
+                    options="-c client_encoding=UTF8 -c lock_timeout=30000 -c statement_timeout=180000 -c idle_in_transaction_session_timeout=60000",
                 )
 
                 with get_db_connection() as src_conn:
@@ -322,6 +347,7 @@ class CloudSyncService:
                                 src_cur.copy_expert(
                                     f"COPY (SELECT {cols_sql} FROM {fq_src}) TO STDOUT WITH (FORMAT csv)",
                                     buf,
+                                    size=16384,
                                 )
                             src_conn.commit()
                             tamanho_bytes = buf.tell()
@@ -334,6 +360,7 @@ class CloudSyncService:
                                     dst_cur.copy_expert(
                                         f"COPY {fq_dst} ({cols_sql}) FROM STDIN WITH (FORMAT csv)",
                                         buf,
+                                        size=16384,
                                     )
                                     if "id" in colunas:
                                         dst_cur.execute("SELECT pg_get_serial_sequence(%s, 'id');", (fq_dst,))
