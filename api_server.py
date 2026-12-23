@@ -1,5 +1,6 @@
 import json
 import os
+import signal
 import subprocess
 import sys
 import threading
@@ -156,22 +157,63 @@ def executar_rpa_background(data_alvo: Optional[str] = None, modulo: str = "all"
 
     def _worker():
         global IS_RUNNING, CURRENT_JOB_INFO
+        timeout_seg = 300 if modulo == "sync" else 1800
+        log_path = BASE_DIR / "logs" / "execucao.log"
+        log_path.parent.mkdir(parents=True, exist_ok=True)
         try:
             cmd = [sys.executable, str(BASE_DIR / "main.py"), "--modulo", modulo, "--origem", origem]
             if data_alvo:
                 cmd.extend(["--data", str(data_alvo)])
-            log_path = BASE_DIR / "logs" / "execucao.log"
-            log_path.parent.mkdir(parents=True, exist_ok=True)
             with log_path.open("a", encoding="utf-8") as f:
                 f.write("\n\n============================================================\n")
                 f.write(f"EXECUÇÃO RPA BRK [{origem.upper()}] | {get_agora_brt().strftime('%d/%m/%Y %H:%M:%S')}\n")
-                f.write(f"Alvo: {data_alvo or 'D-1 (Ontem)'} | Módulo: {modulo} | Origem: {origem}\n")
+                f.write(f"Alvo: {data_alvo or 'D-1 (Ontem)'} | Módulo: {modulo} | Origem: {origem} | Timeout: {timeout_seg}s\n")
                 f.write("============================================================\n")
                 f.flush()
-                proc = subprocess.Popen(cmd, cwd=str(BASE_DIR), stdout=f, stderr=subprocess.STDOUT)
-                proc.wait()
+                proc = subprocess.Popen(
+                    cmd,
+                    cwd=str(BASE_DIR),
+                    stdout=f,
+                    stderr=subprocess.STDOUT,
+                    start_new_session=(os.name != "nt"),
+                )
+                try:
+                    proc.wait(timeout=timeout_seg)
+                except subprocess.TimeoutExpired:
+                    msg_to = f"Timeout excedido ({timeout_seg}s) — processo encerrado automaticamente pelo watchdog."
+                    f.write(f"\n[WATCHDOG TIMEOUT] {msg_to}\n")
+                    f.flush()
+                    try:
+                        if os.name != "nt":
+                            os.killpg(proc.pid, signal.SIGTERM)
+                        else:
+                            proc.terminate()
+                        proc.wait(timeout=5)
+                    except Exception:
+                        try:
+                            if os.name != "nt":
+                                os.killpg(proc.pid, signal.SIGKILL)
+                            else:
+                                proc.kill()
+                        except Exception:
+                            pass
+                    try:
+                        DatabaseService.registrar_execucao(
+                            data_alvo=get_agora_brt().date(),
+                            modulo=modulo,
+                            status="FALHA",
+                            fiscalizacao_linhas=0,
+                            hidrometria_linhas=0,
+                            correcoes_linhas=0,
+                            detalhes_correcoes=[],
+                            duracao_segundos=float(timeout_seg),
+                            origem=origem,
+                            mensagem=msg_to,
+                        )
+                    except Exception as db_err:
+                        f.write(f"[WATCHDOG] Falha ao registrar timeout no banco: {db_err}\n")
+                        f.flush()
         except Exception as e:
-            log_path = BASE_DIR / "logs" / "execucao.log"
             with log_path.open("a", encoding="utf-8") as f:
                 f.write(f"\n[ERRO NA EXECUÇÃO {origem.upper()}]: {e}\n")
         finally:

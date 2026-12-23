@@ -124,20 +124,32 @@ class _SSHTunnel:
                     return
 
                 try:
+                    self.request.settimeout(60)
+                    chan.settimeout(60)
+                    last_activity = time.monotonic()
+                    max_idle = 180.0
                     while True:
-                        rlist, _, _ = select.select([self.request, chan], [], [], 30)
+                        rlist, _, _ = select.select([self.request, chan], [], [], 5)
                         if not rlist:
+                            if (
+                                not transport.is_active()
+                                or chan.closed
+                                or (time.monotonic() - last_activity) > max_idle
+                            ):
+                                break
                             continue
                         if self.request in rlist:
                             data = self.request.recv(32768)
                             if not data:
                                 break
                             chan.sendall(data)
+                            last_activity = time.monotonic()
                         if chan in rlist:
                             data = chan.recv(32768)
                             if not data:
                                 break
                             self.request.sendall(data)
+                            last_activity = time.monotonic()
                 except Exception:
                     pass
                 finally:
@@ -208,7 +220,11 @@ class CloudSyncService:
         return [row[0] for row in cur.fetchall()]
 
     @classmethod
-    def sincronizar_tudo(cls, tabelas: Optional[Sequence[str]] = None) -> Dict[str, Any]:
+    def sincronizar_tudo(
+        cls,
+        tabelas: Optional[Sequence[str]] = None,
+        max_tentativas: int = 2,
+    ) -> Dict[str, Any]:
         inicio = time.time()
         alvo_tabelas = tuple(tabelas or CLOUD_SYNC_TABLES)
 
@@ -223,6 +239,24 @@ class CloudSyncService:
                 "mensagem": msg,
             }
 
+        tentativas = max(1, int(max_tentativas))
+        ultimo_res: Dict[str, Any] = {}
+        for tentativa in range(1, tentativas + 1):
+            if tentativa > 1:
+                logger.info(f"[SYNC-NUVEM] Tentativa {tentativa}/{tentativas} em 5s...")
+                time.sleep(5)
+            res = cls._executar_sincronizacao(alvo_tabelas=alvo_tabelas, inicio=inicio)
+            if res.get("sucesso"):
+                return res
+            ultimo_res = res
+        return ultimo_res
+
+    @classmethod
+    def _executar_sincronizacao(
+        cls,
+        alvo_tabelas: Sequence[str],
+        inicio: float,
+    ) -> Dict[str, Any]:
         schema_dst = CLOUD_DB_SCHEMA or "brk"
         schema_dst_q = _ident(schema_dst)
         detalhes: Dict[str, Dict[str, Any]] = {}
@@ -251,7 +285,11 @@ class CloudSyncService:
                     user=CLOUD_DB_USER,
                     password=CLOUD_DB_PASSWORD,
                     connect_timeout=15,
-                    options="-c client_encoding=UTF8",
+                    keepalives=1,
+                    keepalives_idle=15,
+                    keepalives_interval=5,
+                    keepalives_count=3,
+                    options="-c client_encoding=UTF8 -c lock_timeout=30000 -c statement_timeout=180000",
                 )
 
                 with get_db_connection() as src_conn:
