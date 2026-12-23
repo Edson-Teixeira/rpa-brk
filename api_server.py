@@ -137,7 +137,9 @@ def ler_ultimos_logs(linhas: int = 150) -> str:
     try:
         with log_path.open("r", encoding="utf-8", errors="replace") as f:
             todas = f.readlines()
-            return "".join(todas[-linhas:])
+            ultimas = [ln.rstrip("\r\n") for ln in todas[-linhas:]]
+            ultimas.reverse()
+            return "\n".join(ultimas)
     except Exception as e:
         return f"Erro ao ler log: {e}"
 
